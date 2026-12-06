@@ -368,6 +368,7 @@ export default function App() {
     return (
       <div className="min-h-screen flex flex-col bg-md-background text-md-on-background">
         {ssoUser && (
+          <div data-browser-chrome>
           <Header
             driveTitle="Bansify Drive" searchQuery="" onSearchChange={() => {}}
             onLogout={handleLogout} userProfile={userProfile} accounts={accounts}
@@ -378,6 +379,7 @@ export default function App() {
             onSwitchSsoAccount={handleSwitchSsoAccount} onSignOutSsoSlot={handleSignOutSsoSlot}
             onSignOutAllSso={handleSignOutAllSso} onUnlinkVault={handleUnlinkVault}
           />
+          </div>
         )}
         {showStatusInsteadOfWizard ? (
           <StartupStatusView
