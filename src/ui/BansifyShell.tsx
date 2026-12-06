@@ -253,7 +253,7 @@ export const BansifyShell: React.FC<BansifyShellProps> = ({
   return (
     <div className="flex h-[100dvh] w-full flex-col gap-3 bg-[#f5f6f7] p-3 dark:bg-[#212121] text-zinc-900 dark:text-zinc-100">
       <div className="flex flex-1 min-h-0 gap-3">
-        <div className="hidden md:block shrink-0">{panel('desktop')}</div>
+        <div data-browser-chrome className="hidden md:block shrink-0">{panel('desktop')}</div>
 
         {mobileNav && (
           <div className="fixed inset-0 z-50 md:hidden">
@@ -268,7 +268,7 @@ export const BansifyShell: React.FC<BansifyShellProps> = ({
         )}
 
         <div className="flex flex-1 min-w-0 flex-col gap-3">
-          <div className="flex gap-3 shrink-0">
+          <div data-browser-chrome className="flex gap-3 shrink-0">
             <div className="flex-1 min-w-0 flex items-center gap-2 h-12 px-4 rounded-full border border-zinc-200 bg-white dark:border-[#333333] dark:bg-[#2a2a2a]">
               <button
                 type="button"
