@@ -1,0 +1,11 @@
+{
+  "name": "bansify-drive-worker",
+  "private": true,
+  "version": "1.0.0",
+  "description": "API worker for Bansify Drive. Built and deployed by Cloudflare Workers Builds on push to main.",
+  "scripts": {
+    "build": "echo \"no build step: wrangler compiles the TypeScript entry itself\"",
+    "deploy": "wrangler deploy",
+    "dev": "wrangler dev"
+  }
+}
