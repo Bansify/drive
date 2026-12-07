@@ -1,0 +1,61 @@
+/* Bansify design system — semantic component classes for the Drive UI.
+   Built 100% on design-system/tokens.css variables (:root = light, .dark = dark).
+   No Tailwind @apply needed; classes are stable API for Bansify-branded surfaces. */
+
+.bd-font-headline { font-family: "Space Grotesk", "Instrument Sans", system-ui, sans-serif; }
+.bd-font-body { font-family: "Instrument Sans", system-ui, -apple-system, sans-serif; }
+.bd-font-mono { font-family: "Source Code Pro", ui-monospace, monospace; }
+
+/* Surfaces */
+.bd-canvas { background: var(--bansify-surface); color: var(--bansify-on-surface); }
+.bd-surface { background: var(--bansify-surface-container); color: var(--bansify-on-surface); }
+.bd-surface-low { background: var(--bansify-surface-container-low); color: var(--bansify-on-surface); }
+.bd-surface-high { background: var(--bansify-surface-container-high); color: var(--bansify-on-surface); }
+.bd-surface-highest { background: var(--bansify-surface-container-highest); }
+.bd-on-variant { color: var(--bansify-on-surface-variant); }
+.bd-outline { border-color: var(--bansify-outline-variant); }
+
+/* Hover states */
+.bd-hover:hover { background: var(--bansify-surface-container-high); }
+.bd-hover-low:hover { background: var(--bansify-surface-container); }
+
+/* Cards & chips */
+.bd-card { background: var(--bansify-surface-container); border-radius: 24px; }
+.bd-card-hover { transition: background 120ms ease-out; }
+.bd-card-hover:hover { background: var(--bansify-surface-container-high); }
+.bd-chip-active { background: var(--bansify-primary-container); color: var(--bansify-on-primary-container); }
+.bd-chip { background: var(--bansify-surface-container); color: var(--bansify-on-surface-variant); transition: background 120ms ease-out, color 120ms ease-out; }
+.bd-chip:hover { background: var(--bansify-surface-container-high); color: var(--bansify-on-surface); }
+
+/* Pills / buttons */
+.bd-pill { border-radius: 9999px; display: inline-flex; align-items: center; gap: 8px; transition: opacity 120ms ease-out, background 120ms ease-out, color 120ms ease-out; }
+.bd-pill-cyan { background: var(--bansify-card-cyan); color: var(--bansify-on-card-cyan); }
+.bd-pill-cyan:hover { opacity: 0.92; }
+.bd-pill-primary { background: var(--bansify-primary-container); color: var(--bansify-on-primary-container); }
+.bd-pill-ghost { background: var(--bansify-surface-container-high); color: var(--bansify-on-surface); }
+.bd-pill-ghost:hover { background: var(--bansify-surface-variant); }
+.bd-focus:focus-visible { outline: 2px solid var(--bansify-primary); outline-offset: 2px; }
+
+/* List rows (recent files / properties) */
+.bd-row { background: var(--bansify-surface-container); transition: background 120ms ease-out; display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; }
+.bd-row:hover { background: var(--bansify-surface-container-high); }
+
+/* Search bar */
+.bd-search { background: var(--bansify-surface-container); border-radius: 9999px; transition: box-shadow 120ms ease-out; }
+.bd-search:focus-within { box-shadow: 0 0 0 2px var(--bansify-primary); }
+
+/* Progress bars */
+.bd-progress { background: var(--bansify-surface-container-highest); border-radius: 9999px; overflow: hidden; }
+.bd-progress-fill { background: var(--bansify-card-cyan); height: 100%; border-radius: 9999px; transition: width 320ms cubic-bezier(0.2, 0, 0, 1); }
+
+/* Watermark (subtle scalloped corner, from design screens) */
+.bd-watermark { pointer-events: none; position: absolute; top: -2rem; right: -2.5rem; width: 13rem; height: 13rem; color: var(--bansify-on-surface); opacity: 0.05; }
+
+:root { --bansify-elevation-1: 0 1px 3px rgb(16 15 24 / 0.18), 0 1px 2px rgb(16 15 24 / 0.12); --bansify-elevation-2: 0 4px 10px rgb(16 15 24 / 0.22); --bansify-elevation-3: 0 10px 24px rgb(16 15 24 / 0.26); }
+.dark { --bansify-elevation-1: 0 1px 3px rgb(0 0 0 / 0.5); --bansify-elevation-2: 0 4px 12px rgb(0 0 0 / 0.55); --bansify-elevation-3: 0 12px 28px rgb(0 0 0 / 0.6); }
+
+/* Material Symbols sizing (font loaded from index.html) */
+.material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24; }
+.icon-sm { font-size: 18px; }
+.icon-md { font-size: 20px; }
+.icon-lg { font-size: 26px; }

@@ -1,3 +1,7 @@
+# Local/manual wrangler config for the repo root (`wrangler deploy -c wrangler.toml`).
+# Identical to worker/wrangler.toml except for the entry path (worker/src/ vs src/).
+# Cloudflare Workers Builds uses worker/wrangler.toml as its source of truth -
+# keep both in sync when changing routes, bindings or vars.
 name = "drive"
 main = "worker/src/index.ts"
 compatibility_date = "2024-11-01"

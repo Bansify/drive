@@ -19,14 +19,14 @@ export function ProgressBar({
   };
 
   const colors: Record<string, string> = {
-    brand: "bg-md-primary",
-    accent: "bg-md-tertiary",
+    brand: "bg-[var(--bansify-primary)]",
+    accent: "bg-[var(--bansify-tertiary)]",
     success: "bg-success",
   };
 
   const trackColors: Record<string, string> = {
-    brand: "bg-md-primary-container",
-    accent: "bg-md-tertiary-container",
+    brand: "bg-[var(--bansify-primary-container)]",
+    accent: "bg-[var(--bansify-tertiary-container)]",
     success: "bg-success-container",
   };
 
@@ -36,7 +36,7 @@ export function ProgressBar({
     <div className="w-full">
       {showLabel && !isIndeterminate && (
         <div className="flex justify-end mb-1">
-          <span className="text-[10px] font-medium text-md-on-surface-variant tabular-nums">
+          <span className="text-[10px] font-medium text-[var(--bansify-on-surface-variant)] tabular-nums">
             {Math.round(clampedValue)}%
           </span>
         </div>

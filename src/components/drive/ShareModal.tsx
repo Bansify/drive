@@ -111,23 +111,23 @@ export function ShareModal({
   return (
     <Modal open={Boolean(file)} onClose={onClose} title="File Sharing">
       <div className="space-y-5 select-none">
-        <div className="p-3.5 rounded-2xl bg-md-surface-container border border-md-outline-variant/20 flex items-center justify-between">
+        <div className="p-3.5 rounded-2xl bg-[var(--bansify-surface-container)] border border-[var(--bansify-outline-variant)]/20 flex items-center justify-between">
           <div className="min-w-0 pr-3">
-            <p className="text-xs font-bold text-md-on-surface truncate" title={file.name}>
+            <p className="text-xs font-bold text-[var(--bansify-on-surface)] truncate" title={file.name}>
               {file.name}
             </p>
-            <p className="text-[11px] font-medium text-md-on-surface-variant mt-0.5">
+            <p className="text-[11px] font-medium text-[var(--bansify-on-surface-variant)] mt-0.5">
               Size: {formatBytes(file.size)}
             </p>
           </div>
-          <span className="px-2.5 py-1 text-[10px] font-mono font-semibold uppercase bg-md-primary-container text-md-on-primary-container rounded-xl shrink-0">
+          <span className="px-2.5 py-1 text-[10px] font-mono font-semibold uppercase bg-[var(--bansify-primary-container)] text-[var(--bansify-on-primary-container)] rounded-xl shrink-0">
             {file.name.split(".").pop() || "file"}
           </span>
         </div>
 
         {!shareHash && (
           <div className="space-y-2">
-            <label className="text-[10px] font-semibold uppercase tracking-widest text-md-on-surface-variant">
+            <label className="text-[10px] font-semibold uppercase tracking-widest text-[var(--bansify-on-surface-variant)]">
               Link Expiration Period
             </label>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
@@ -137,8 +137,8 @@ export function ShareModal({
                   onClick={() => setTtlSeconds(opt.value)}
                   className={`py-2.5 px-3 rounded-full text-xs font-medium transition-all cursor-pointer min-h-[36px] ${
                     ttlSeconds === opt.value
-                      ? "bg-md-primary text-md-on-primary font-semibold"
-                      : "bg-md-surface-container-high text-md-on-surface hover:bg-md-surface-container-highest"
+                      ? "bg-[var(--bansify-primary)] text-[var(--bansify-on-primary)] font-semibold"
+                      : "bg-[var(--bansify-surface-container-high)] text-[var(--bansify-on-surface)] hover:bg-[var(--bansify-surface-container-highest)]"
                   }`}
                 >
                   {opt.label}
@@ -149,20 +149,20 @@ export function ShareModal({
         )}
 
         {error && (
-          <div className="p-3.5 rounded-2xl bg-md-error-container text-xs text-md-on-error-container font-medium flex items-center gap-2.5 animate-slide-down">
+          <div className="p-3.5 rounded-2xl bg-[var(--bansify-error-container)] text-xs text-[var(--bansify-on-error-container)] font-medium flex items-center gap-2.5 animate-slide-down">
             <span>⚠️</span> {error}
           </div>
         )}
 
         {shareHash ? (
           <div className="space-y-4 animate-scale-in">
-            <div className="flex bg-md-surface-container-high p-1 rounded-full border border-md-outline-variant/20">
+            <div className="flex bg-[var(--bansify-surface-container-high)] p-1 rounded-full border border-[var(--bansify-outline-variant)]/20">
               <button
                 onClick={() => setActiveTab("share")}
                 className={`flex-1 py-2 rounded-full text-xs font-medium transition-all cursor-pointer ${
                   activeTab === "share"
-                    ? "bg-md-surface-container-lowest text-md-primary font-semibold"
-                    : "text-md-on-surface-variant hover:text-md-on-surface"
+                    ? "bg-[var(--bansify-surface-container-lowest)] text-[var(--bansify-primary)] font-semibold"
+                    : "text-[var(--bansify-on-surface-variant)] hover:text-[var(--bansify-on-surface)]"
                 }`}
               >
                 Share Link & Hash
@@ -171,8 +171,8 @@ export function ShareModal({
                 onClick={() => setActiveTab("qr")}
                 className={`flex-1 py-2 rounded-full text-xs font-medium transition-all cursor-pointer ${
                   activeTab === "qr"
-                    ? "bg-md-surface-container-lowest text-md-primary font-semibold"
-                    : "text-md-on-surface-variant hover:text-md-on-surface"
+                    ? "bg-[var(--bansify-surface-container-lowest)] text-[var(--bansify-primary)] font-semibold"
+                    : "text-[var(--bansify-on-surface-variant)] hover:text-[var(--bansify-on-surface)]"
                 }`}
               >
                 QR Code
@@ -180,13 +180,13 @@ export function ShareModal({
             </div>
 
             {activeTab === "share" && (
-              <div className="p-4 rounded-2xl bg-md-surface-container border border-md-outline-variant/30 space-y-3.5">
+              <div className="p-4 rounded-2xl bg-[var(--bansify-surface-container)] border border-[var(--bansify-outline-variant)]/30 space-y-3.5">
                 <div>
-                  <span className="text-[10px] font-semibold uppercase tracking-widest text-md-primary">
+                  <span className="text-[10px] font-semibold uppercase tracking-widest text-[var(--bansify-primary)]">
                     12-Character Token Hash
                   </span>
                   <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 mt-1">
-                    <code className="flex-grow p-3 rounded-xl bg-md-surface-container-lowest border border-md-primary/30 text-xs font-mono text-md-primary font-semibold text-center select-all">
+                    <code className="flex-grow p-3 rounded-xl bg-[var(--bansify-surface-container-lowest)] border border-[var(--bansify-primary)]/30 text-xs font-mono text-[var(--bansify-primary)] font-semibold text-center select-all">
                       {shareHash}
                     </code>
                     <Button variant="primary" size="sm" onClick={handleCopyHash} className="shrink-0">
@@ -195,8 +195,8 @@ export function ShareModal({
                   </div>
                 </div>
 
-                <div className="pt-3 border-t border-md-outline-variant/20">
-                  <span className="text-[10px] font-semibold uppercase tracking-widest text-md-on-surface-variant">
+                <div className="pt-3 border-t border-[var(--bansify-outline-variant)]/20">
+                  <span className="text-[10px] font-semibold uppercase tracking-widest text-[var(--bansify-on-surface-variant)]">
                     Direct Web Link
                   </span>
                   <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 mt-1">
@@ -204,7 +204,7 @@ export function ShareModal({
                       type="text"
                       readOnly
                       value={getShareLink()}
-                      className="flex-grow px-4 py-3 rounded-xl bg-md-surface-container-lowest border border-md-outline-variant text-xs font-mono text-md-on-surface focus:outline-none select-all"
+                      className="flex-grow px-4 py-3 rounded-xl bg-[var(--bansify-surface-container-lowest)] border border-[var(--bansify-outline-variant)] text-xs font-mono text-[var(--bansify-on-surface)] focus:outline-none select-all"
                     />
                     <Button variant="primary" size="sm" onClick={handleCopyLink} className="shrink-0">
                       {copiedLink ? "Copied!" : "Copy Link"}
@@ -215,13 +215,13 @@ export function ShareModal({
             )}
 
             {activeTab === "qr" && (
-              <div className="p-4 rounded-2xl bg-md-surface-container border border-md-outline-variant/20 flex flex-col items-center justify-center gap-3">
+              <div className="p-4 rounded-2xl bg-[var(--bansify-surface-container)] border border-[var(--bansify-outline-variant)]/20 flex flex-col items-center justify-center gap-3">
                 <img
                   src={qrCodeDataUrl}
                   alt="Share Link QR Code"
-                  className="w-44 h-44 rounded-xl border border-md-outline-variant/30 p-2 bg-white"
+                  className="w-44 h-44 rounded-xl border border-[var(--bansify-outline-variant)]/30 p-2 bg-white"
                 />
-                <p className="text-xs text-md-on-surface-variant font-medium text-center">
+                <p className="text-xs text-[var(--bansify-on-surface-variant)] font-medium text-center">
                   Scan QR code with phone camera to open shared file.
                 </p>
               </div>
@@ -231,7 +231,7 @@ export function ShareModal({
               href={`https://t.me/share/url?url=${encodeURIComponent(getShareLink())}&text=${encodeURIComponent(`Check out this file on Bansify Drive: ${file.name}`)}`}
               target="_blank"
               rel="noreferrer"
-              className="w-full py-3 rounded-full bg-md-tertiary text-md-on-tertiary text-xs font-semibold uppercase tracking-wider hover:brightness-95 transition-all flex items-center justify-center gap-2"
+              className="w-full py-3 rounded-full bg-[var(--bansify-tertiary)] text-[var(--bansify-on-tertiary)] text-xs font-semibold uppercase tracking-wider hover:brightness-95 transition-all flex items-center justify-center gap-2"
             >
               Share via Telegram
             </a>

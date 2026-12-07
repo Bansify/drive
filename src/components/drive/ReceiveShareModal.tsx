@@ -173,12 +173,12 @@ export function ReceiveShareModal({
       <div className="space-y-5 select-none">
         <div className="space-y-2">
           <div className="flex items-center justify-between">
-            <label className="text-[10px] font-semibold uppercase tracking-widest text-md-on-surface-variant">
+            <label className="text-[10px] font-semibold uppercase tracking-widest text-[var(--bansify-on-surface-variant)]">
               Share Token Hash or Link
             </label>
             <button
               onClick={handlePasteFromClipboard}
-              className="text-[11px] text-md-primary font-semibold hover:underline cursor-pointer flex items-center gap-1.5"
+              className="text-[11px] text-[var(--bansify-primary)] font-semibold hover:underline cursor-pointer flex items-center gap-1.5"
             >
               📋 Paste
             </button>
@@ -190,7 +190,7 @@ export function ReceiveShareModal({
               value={hash}
               onChange={(e) => setHash(e.target.value)}
               placeholder="Paste 12-character token hash or /s/:id link..."
-              className="flex-grow px-4 py-3 rounded-xl bg-md-surface-container-lowest border border-md-outline-variant text-xs font-mono text-md-on-surface placeholder:text-md-outline focus:outline-none focus:border-md-primary"
+              className="flex-grow px-4 py-3 rounded-xl bg-[var(--bansify-surface-container-lowest)] border border-[var(--bansify-outline-variant)] text-xs font-mono text-[var(--bansify-on-surface)] placeholder:text-[var(--bansify-outline)] focus:outline-none focus:border-[var(--bansify-primary)]"
             />
             <Button
               variant="primary"
@@ -205,7 +205,7 @@ export function ReceiveShareModal({
         </div>
 
         {error && (
-          <div className="p-3.5 rounded-2xl bg-md-error-container text-xs text-md-on-error-container font-medium flex items-center gap-2.5 animate-slide-down">
+          <div className="p-3.5 rounded-2xl bg-[var(--bansify-error-container)] text-xs text-[var(--bansify-on-error-container)] font-medium flex items-center gap-2.5 animate-slide-down">
             <span>⚠️</span> {error}
           </div>
         )}
@@ -218,24 +218,24 @@ export function ReceiveShareModal({
 
         {sharedFile && (
           <div className="space-y-4 animate-scale-in">
-            <div className="p-4 rounded-2xl bg-md-surface-container border border-md-outline-variant/30 space-y-3.5">
+            <div className="p-4 rounded-2xl bg-[var(--bansify-surface-container)] border border-[var(--bansify-outline-variant)]/30 space-y-3.5">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <h3 className="text-sm font-bold text-md-on-surface truncate" title={sharedFile.name}>
+                  <h3 className="text-sm font-bold text-[var(--bansify-on-surface)] truncate" title={sharedFile.name}>
                     {sharedFile.name}
                   </h3>
-                  <p className="text-xs text-md-on-surface-variant mt-1 font-medium flex items-center gap-1.5 flex-wrap">
-                    <span>Size: <strong className="text-md-on-surface">{formatBytes(sharedFile.size)}</strong></span>
-                    <span>• Shared by: <strong className="text-md-primary">{senderInfo}</strong></span>
+                  <p className="text-xs text-[var(--bansify-on-surface-variant)] mt-1 font-medium flex items-center gap-1.5 flex-wrap">
+                    <span>Size: <strong className="text-[var(--bansify-on-surface)]">{formatBytes(sharedFile.size)}</strong></span>
+                    <span>• Shared by: <strong className="text-[var(--bansify-primary)]">{senderInfo}</strong></span>
                   </p>
                 </div>
-                <span className="px-2.5 py-1 text-[10px] font-mono font-semibold uppercase bg-md-primary-container text-md-on-primary-container rounded-xl shrink-0">
+                <span className="px-2.5 py-1 text-[10px] font-mono font-semibold uppercase bg-[var(--bansify-primary-container)] text-[var(--bansify-on-primary-container)] rounded-xl shrink-0">
                   {sharedFile.name.split(".").pop() || "file"}
                 </span>
               </div>
 
               {ttlRemaining !== null && ttlRemaining !== -1 && (
-                <div className="pt-2.5 border-t border-md-outline-variant/20 flex items-center justify-between text-xs text-md-on-surface-variant">
+                <div className="pt-2.5 border-t border-[var(--bansify-outline-variant)]/20 flex items-center justify-between text-xs text-[var(--bansify-on-surface-variant)]">
                   <span>Expiration Status:</span>
                   <span className="font-semibold font-mono text-warning bg-warning-container px-2.5 py-0.5 rounded-md">
                     {ttlRemaining > 0 ? `Expires in ${formatTtl(ttlRemaining)}` : "Expires Soon"}
@@ -247,17 +247,17 @@ export function ReceiveShareModal({
             {topics.length > 0 && driveConfig ? (
               <>
                 <div className="space-y-2 relative" ref={dropdownRef}>
-                  <label className="text-[10px] font-semibold uppercase tracking-widest text-md-on-surface-variant">
+                  <label className="text-[10px] font-semibold uppercase tracking-widest text-[var(--bansify-on-surface-variant)]">
                     Save to Destination Folder
                   </label>
                   <button
                     type="button"
                     onClick={() => setIsFolderDropdownOpen(!isFolderDropdownOpen)}
-                    className="w-full px-4 py-3 rounded-xl bg-md-surface-container-lowest border border-md-outline-variant hover:border-md-primary text-xs font-semibold text-md-on-surface flex items-center justify-between transition-all cursor-pointer"
+                    className="w-full px-4 py-3 rounded-xl bg-[var(--bansify-surface-container-lowest)] border border-[var(--bansify-outline-variant)] hover:border-[var(--bansify-primary)] text-xs font-semibold text-[var(--bansify-on-surface)] flex items-center justify-between transition-all cursor-pointer"
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
                       <span className="text-base">📁</span>
-                      <span className="truncate text-md-on-surface font-semibold">
+                      <span className="truncate text-[var(--bansify-on-surface)] font-semibold">
                         {selectedTopicFolder ? selectedTopicFolder.title : "Select Folder"}
                       </span>
                     </div>
@@ -265,7 +265,7 @@ export function ReceiveShareModal({
                   </button>
 
                   {isFolderDropdownOpen && (
-                    <div className="absolute left-0 right-0 bottom-full mb-2 z-50 bg-md-surface-container border border-md-outline-variant/30 rounded-[16px] p-1.5 space-y-1 max-h-48 overflow-y-auto scrollbar-thin animate-scale-in" style={{ boxShadow: "var(--md-elevation-2)" }}>
+                    <div className="absolute left-0 right-0 bottom-full mb-2 z-50 bg-[var(--bansify-surface-container)] border border-[var(--bansify-outline-variant)]/30 rounded-[16px] p-1.5 space-y-1 max-h-48 overflow-y-auto scrollbar-thin animate-scale-in" style={{ boxShadow: "var(--bansify-elevation-2)" }}>
                       {topics.map((t) => {
                         const isSelected = t.id === selectedTopicId;
                         return (
@@ -278,8 +278,8 @@ export function ReceiveShareModal({
                             }}
                             className={`w-full px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all flex items-center justify-between cursor-pointer ${
                               isSelected
-                                ? "bg-md-secondary-container text-md-on-secondary-container"
-                                : "text-md-on-surface hover:bg-md-surface-container-high"
+                                ? "bg-[var(--bansify-secondary-container)] text-[var(--bansify-on-secondary-container)]"
+                                : "text-[var(--bansify-on-surface)] hover:bg-[var(--bansify-surface-container-high)]"
                             }`}
                           >
                             <div className="flex items-center gap-2.5 truncate">
@@ -308,7 +308,7 @@ export function ReceiveShareModal({
             ) : (
               <a
                 href={buildSsoSignInUrl(window.location.href)}
-                className="w-full py-3 rounded-xl bg-md-primary text-md-on-primary text-xs font-bold flex items-center justify-center gap-2 hover:brightness-95 transition-all"
+                className="w-full py-3 rounded-xl bg-[var(--bansify-primary)] text-[var(--bansify-on-primary)] text-xs font-bold flex items-center justify-center gap-2 hover:brightness-95 transition-all"
               >
                 Sign in with Bansify Account to Import File
               </a>

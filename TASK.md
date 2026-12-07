@@ -2,8 +2,14 @@
 
 ## Completed Milestones
 
+- [x] **Phase 6 — Bansify Design System, Full UI Replacement (`src/`, `index.html`)**:
+  - Applied `Bansify/design` end to end: verbatim tokens in `src/styles/bansify-tokens.css`, semantic `bd-*` classes in `src/styles/bansify-design.css`, Space Grotesk / Instrument Sans / Source Code Pro + Material Symbols Outlined in `index.html`.
+  - New shell `DriveShell` (desktop sidebar ≥ lg + mobile overlay drawer, honest unavailable-nav toasts, upload pill, storage meter, user→Settings), `DesignTopBar` (search pill + Cmd/Ctrl+K, context bar, filter chips), `DesignHome` (storage snapshot, folders bento grid, ≤12 recent rows), `UploadFab`, `PreAuthScreen` extraction — replacing `BansifyShell`, Header chrome, Breadcrumb, Sidebar, DashboardRootSection, TopicList, StatsWidget.
+  - Eliminated dead CSS/classes across views and modals (`md-*`, `brand-*`, `surface-*`, undefined `glass`/`animate-*`, hardcoded `#0494f4`) → all surfaces now resolve through Bansify design tokens.
+  - `npm test` 15/15, `npm run lint` 0 problems, `npm run build` OK; ecosystem docs updated (`docs/ECOSYSTEM_OVERVIEW.md` 33 repos + mailapp row, `UI_DESIGN_SYSTEM.md` added).
+
 - [x] **Phase 0 — Live Code Audit (`PLAN.md`)**:
-  - Audited `GothwadTech/drive` and `GothwadTech/accounts` and documented all 8 startup, login, encrypted-vault, and multi-account isolation root causes in `PLAN.md`.
+  - Audited `Bansify/drive` and `Bansify/accounts` and documented all 8 startup, login, encrypted-vault, and multi-account isolation root causes in `PLAN.md`.
 - [x] **Phase 1 — Remote-Safe D1 Schema (`sql/`)**:
   - Verified `sql/00_d1_console_bootstrap.sql` and `sql/01_drive_schema.sql` (`system_keys`, `drive_vaults`, `drive_shares`) with zero `PRAGMA` statements.
 - [x] **Phase 2 — Single-Identity-Verification Bootstrap & Hardened Worker (`worker/`)**:

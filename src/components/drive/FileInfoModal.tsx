@@ -45,15 +45,15 @@ export function FileInfoModal({
     <Modal open={open} onClose={onClose} title="File Details">
       <div className="space-y-6 select-none">
         {/* Header File Info */}
-        <div className="flex items-center gap-3.5 p-3.5 rounded-[16px] bg-md-surface-container border border-md-outline-variant/20">
-          <div className="w-11 h-11 rounded-xl bg-md-primary-container text-md-on-primary-container flex items-center justify-center shrink-0">
+        <div className="flex items-center gap-3.5 p-3.5 rounded-[16px] bg-[var(--bansify-surface-container)] border border-[var(--bansify-outline-variant)]/20">
+          <div className="w-11 h-11 rounded-xl bg-[var(--bansify-primary-container)] text-[var(--bansify-on-primary-container)] flex items-center justify-center shrink-0">
             <FileIcon fileName={file.name} className="w-6 h-6" />
           </div>
           <div className="min-w-0 flex-1">
-            <h4 className="text-sm font-bold text-md-on-surface truncate" title={file.name}>
+            <h4 className="text-sm font-bold text-[var(--bansify-on-surface)] truncate" title={file.name}>
               {file.name}
             </h4>
-            <span className="inline-block text-[9px] font-semibold uppercase font-mono bg-md-primary-container text-md-on-primary-container px-2 py-0.5 rounded-md mt-0.5">
+            <span className="inline-block text-[9px] font-semibold uppercase font-mono bg-[var(--bansify-primary-container)] text-[var(--bansify-on-primary-container)] px-2 py-0.5 rounded-md mt-0.5">
               {category}
             </span>
           </div>
@@ -61,54 +61,54 @@ export function FileInfoModal({
 
         {/* Key-Value Details Grid */}
         <div className="space-y-3 px-1 text-xs">
-          <div className="flex items-center justify-between py-1 border-b border-md-outline-variant/20">
-            <span className="font-medium uppercase tracking-widest text-[10px] text-md-on-surface-variant">
+          <div className="flex items-center justify-between py-1 border-b border-[var(--bansify-outline-variant)]/20">
+            <span className="font-medium uppercase tracking-widest text-[10px] text-[var(--bansify-on-surface-variant)]">
               SIZE
             </span>
-            <span className="font-mono font-semibold text-md-on-surface">
+            <span className="font-mono font-semibold text-[var(--bansify-on-surface)]">
               {formatBytes(file.size)}
             </span>
           </div>
 
-          <div className="flex items-center justify-between py-1 border-b border-md-outline-variant/20">
-            <span className="font-medium uppercase tracking-widest text-[10px] text-md-on-surface-variant">
+          <div className="flex items-center justify-between py-1 border-b border-[var(--bansify-outline-variant)]/20">
+            <span className="font-medium uppercase tracking-widest text-[10px] text-[var(--bansify-on-surface-variant)]">
               DATE
             </span>
-            <span className="font-medium text-md-on-surface">
+            <span className="font-medium text-[var(--bansify-on-surface)]">
               {formattedDate}
             </span>
           </div>
 
-          <div className="flex items-center justify-between py-1 border-b border-md-outline-variant/20">
-            <span className="font-medium uppercase tracking-widest text-[10px] text-md-on-surface-variant">
+          <div className="flex items-center justify-between py-1 border-b border-[var(--bansify-outline-variant)]/20">
+            <span className="font-medium uppercase tracking-widest text-[10px] text-[var(--bansify-on-surface-variant)]">
               TYPE
             </span>
-            <span className="font-mono font-semibold text-md-primary bg-md-primary-container px-2 py-0.5 rounded-md text-[10px]">
+            <span className="font-mono font-semibold text-[var(--bansify-primary)] bg-[var(--bansify-primary-container)] px-2 py-0.5 rounded-md text-[10px]">
               {ext}
             </span>
           </div>
 
-          <div className="flex items-center justify-between py-1 border-b border-md-outline-variant/20">
-            <span className="font-medium uppercase tracking-widest text-[10px] text-md-on-surface-variant">
+          <div className="flex items-center justify-between py-1 border-b border-[var(--bansify-outline-variant)]/20">
+            <span className="font-medium uppercase tracking-widest text-[10px] text-[var(--bansify-on-surface-variant)]">
               MIME
             </span>
-            <span className="font-mono text-[11px] text-md-on-surface-variant truncate max-w-[200px]" title={mime}>
+            <span className="font-mono text-[11px] text-[var(--bansify-on-surface-variant)] truncate max-w-[200px]" title={mime}>
               {mime}
             </span>
           </div>
 
           <div className="flex items-center justify-between py-1">
-            <span className="font-medium uppercase tracking-widest text-[10px] text-md-on-surface-variant">
+            <span className="font-medium uppercase tracking-widest text-[10px] text-[var(--bansify-on-surface-variant)]">
               CHUNKS
             </span>
-            <span className="font-mono text-xs font-semibold text-md-on-surface">
+            <span className="font-mono text-xs font-semibold text-[var(--bansify-on-surface)]">
               {file.manifest?.chunks?.length || 1} {file.manifest?.chunks?.length === 1 ? "chunk" : "chunks"}
             </span>
           </div>
         </div>
 
         {/* Action Buttons */}
-        <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-md-outline-variant/20">
+        <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-[var(--bansify-outline-variant)]/20">
           {onRename && (
             <Button
               variant="secondary"

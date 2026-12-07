@@ -73,19 +73,19 @@ export function SettingsModal({
 
   return (
     <Modal open={open} onClose={onClose} size="2xl" noPadding>
-      <div className="flex flex-col md:flex-row md:min-h-[500px] max-h-[85vh] bg-md-surface-container-low overflow-hidden select-none">
+      <div className="flex flex-col md:flex-row md:min-h-[500px] max-h-[85vh] bg-[var(--bansify-surface-container-low)] overflow-hidden select-none">
         {/* Left Sidebar Navigation */}
-        <div className="w-full md:w-60 shrink-0 bg-md-surface-container border-b md:border-b-0 md:border-r border-md-outline-variant/20 p-4 sm:p-5 flex flex-row md:flex-col justify-between items-center md:items-stretch gap-3">
+        <div className="w-full md:w-60 shrink-0 bg-[var(--bansify-surface-container)] border-b md:border-b-0 md:border-r border-[var(--bansify-outline-variant)]/20 p-4 sm:p-5 flex flex-row md:flex-col justify-between items-center md:items-stretch gap-3">
           <div className="flex md:flex-col items-center md:items-stretch justify-between w-full md:w-auto gap-3 md:space-y-6">
             {/* Modal Header */}
             <div className="flex items-center gap-2.5 px-1 md:px-2">
-              <div className="w-8 h-8 rounded-full bg-md-primary-container text-md-on-primary-container flex items-center justify-center shrink-0">
+              <div className="w-8 h-8 rounded-full bg-[var(--bansify-primary-container)] text-[var(--bansify-on-primary-container)] flex items-center justify-center shrink-0">
                 <svg className="w-4.5 h-4.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                   <path strokeLinecap="round" strokeLinejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
                   <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
                 </svg>
               </div>
-              <h3 className="text-sm font-semibold text-md-on-surface">Settings</h3>
+              <h3 className="text-sm font-semibold text-[var(--bansify-on-surface)]">Settings</h3>
             </div>
 
             {/* Navigation Options — M3 Nav Rail */}
@@ -94,8 +94,8 @@ export function SettingsModal({
                 onClick={() => setActiveTab("profile")}
                 className={`flex items-center gap-2.5 px-4 py-2.5 rounded-full text-xs font-semibold transition-all cursor-pointer min-h-[40px] ${
                   activeTab === "profile"
-                    ? "bg-md-secondary-container text-md-on-secondary-container"
-                    : "text-md-on-surface-variant hover:bg-md-surface-container-high"
+                    ? "bg-[var(--bansify-secondary-container)] text-[var(--bansify-on-secondary-container)]"
+                    : "text-[var(--bansify-on-surface-variant)] hover:bg-[var(--bansify-surface-container-high)]"
                 }`}
               >
                 <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -108,8 +108,8 @@ export function SettingsModal({
                 onClick={() => setActiveTab("display")}
                 className={`flex items-center gap-2.5 px-4 py-2.5 rounded-full text-xs font-semibold transition-all cursor-pointer min-h-[40px] ${
                   activeTab === "display"
-                    ? "bg-md-secondary-container text-md-on-secondary-container"
-                    : "text-md-on-surface-variant hover:bg-md-surface-container-high"
+                    ? "bg-[var(--bansify-secondary-container)] text-[var(--bansify-on-secondary-container)]"
+                    : "text-[var(--bansify-on-surface-variant)] hover:bg-[var(--bansify-surface-container-high)]"
                 }`}
               >
                 <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -120,7 +120,7 @@ export function SettingsModal({
             </div>
           </div>
 
-          <div className="hidden md:block pt-4 border-t border-md-outline-variant/20 text-[10px] font-semibold text-md-on-surface-variant text-center">
+          <div className="hidden md:block pt-4 border-t border-[var(--bansify-outline-variant)]/20 text-[10px] font-semibold text-[var(--bansify-on-surface-variant)] text-center">
             BansifyDrive v{APP_VERSION}
           </div>
         </div>
@@ -130,7 +130,7 @@ export function SettingsModal({
           {/* Close Button */}
           <button
             onClick={onClose}
-            className="absolute top-5 right-5 text-md-on-surface-variant hover:text-md-on-surface transition-all p-2 rounded-full hover:bg-md-surface-container-highest cursor-pointer active:scale-90 z-10"
+            className="absolute top-5 right-5 text-[var(--bansify-on-surface-variant)] hover:text-[var(--bansify-on-surface)] transition-all p-2 rounded-full hover:bg-[var(--bansify-surface-container-highest)] cursor-pointer active:scale-90 z-10"
             title="Close Settings"
           >
             <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -141,31 +141,31 @@ export function SettingsModal({
           {activeTab === "profile" ? (
             <div className="space-y-6 pr-6">
               <div>
-                <h2 className="text-lg font-bold text-md-on-surface tracking-tight">Profile</h2>
-                <p className="text-xs text-md-on-surface-variant font-medium mt-0.5">
+                <h2 className="text-lg font-bold text-[var(--bansify-on-surface)] tracking-tight">Profile</h2>
+                <p className="text-xs text-[var(--bansify-on-surface-variant)] font-medium mt-0.5">
                   Your active cloud session information.
                 </p>
               </div>
 
               {/* User Avatar & Name Card */}
-              <div className="flex items-center gap-4 p-4 rounded-2xl bg-md-surface-container border border-md-outline-variant/20">
+              <div className="flex items-center gap-4 p-4 rounded-2xl bg-[var(--bansify-surface-container)] border border-[var(--bansify-outline-variant)]/20">
                 {(userProfile?.photoUrl || userProfile?.avatarUrl) ? (
                   <img
                     src={(userProfile.photoUrl || userProfile.avatarUrl)!}
                     alt={displayName}
-                    className="w-14 h-14 rounded-2xl object-cover ring-2 ring-md-primary/20"
+                    className="w-14 h-14 rounded-2xl object-cover ring-2 ring-[var(--bansify-primary)]/20"
                   />
                 ) : (
-                  <div className="w-14 h-14 rounded-2xl bg-md-primary-container text-md-on-primary-container font-bold text-xl flex items-center justify-center">
+                  <div className="w-14 h-14 rounded-2xl bg-[var(--bansify-primary-container)] text-[var(--bansify-on-primary-container)] font-bold text-xl flex items-center justify-center">
                     {initials}
                   </div>
                 )}
                 <div>
-                  <h3 className="text-base font-bold text-md-on-surface flex items-center gap-2">
+                  <h3 className="text-base font-bold text-[var(--bansify-on-surface)] flex items-center gap-2">
                     {displayName}
                     <span className="w-2.5 h-2.5 rounded-full bg-success shadow-sm" title="Active Now" />
                   </h3>
-                  <p className="text-xs text-md-on-surface-variant font-semibold mt-0.5">{usernameText}</p>
+                  <p className="text-xs text-[var(--bansify-on-surface-variant)] font-semibold mt-0.5">{usernameText}</p>
                   <span className="inline-block text-[9.5px] font-semibold text-success mt-1">
                     Active Session
                   </span>
@@ -174,47 +174,47 @@ export function SettingsModal({
 
               {/* Stat Cards */}
               <div className="space-y-2">
-                <h4 className="text-[10px] font-semibold uppercase tracking-widest text-md-on-surface-variant">
+                <h4 className="text-[10px] font-semibold uppercase tracking-widest text-[var(--bansify-on-surface-variant)]">
                   CLOUD LIBRARY
                 </h4>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                  <div className="p-3.5 rounded-2xl bg-md-surface-container border border-md-outline-variant/20 flex flex-col justify-between">
-                    <svg className="w-4 h-4 text-md-on-surface-variant mb-2" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                  <div className="p-3.5 rounded-2xl bg-[var(--bansify-surface-container)] border border-[var(--bansify-outline-variant)]/20 flex flex-col justify-between">
+                    <svg className="w-4 h-4 text-[var(--bansify-on-surface-variant)] mb-2" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                       <path strokeLinecap="round" strokeLinejoin="round" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z" />
                     </svg>
                     <div>
-                      <p className="text-base font-bold text-md-on-surface">{totalFiles}</p>
-                      <p className="text-[9.5px] font-semibold uppercase tracking-wider text-md-on-surface-variant">FILES</p>
+                      <p className="text-base font-bold text-[var(--bansify-on-surface)]">{totalFiles}</p>
+                      <p className="text-[9.5px] font-semibold uppercase tracking-wider text-[var(--bansify-on-surface-variant)]">FILES</p>
                     </div>
                   </div>
 
-                  <div className="p-3.5 rounded-2xl bg-md-surface-container border border-md-outline-variant/20 flex flex-col justify-between">
+                  <div className="p-3.5 rounded-2xl bg-[var(--bansify-surface-container)] border border-[var(--bansify-outline-variant)]/20 flex flex-col justify-between">
                     <svg className="w-4 h-4 text-success mb-2" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                       <path strokeLinecap="round" strokeLinejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
                     </svg>
                     <div>
-                      <p className="text-base font-bold text-md-on-surface">{imageCount}</p>
-                      <p className="text-[9.5px] font-semibold uppercase tracking-wider text-md-on-surface-variant">IMAGES</p>
+                      <p className="text-base font-bold text-[var(--bansify-on-surface)]">{imageCount}</p>
+                      <p className="text-[9.5px] font-semibold uppercase tracking-wider text-[var(--bansify-on-surface-variant)]">IMAGES</p>
                     </div>
                   </div>
 
-                  <div className="p-3.5 rounded-2xl bg-md-surface-container border border-md-outline-variant/20 flex flex-col justify-between">
-                    <svg className="w-4 h-4 text-md-tertiary mb-2" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                  <div className="p-3.5 rounded-2xl bg-[var(--bansify-surface-container)] border border-[var(--bansify-outline-variant)]/20 flex flex-col justify-between">
+                    <svg className="w-4 h-4 text-[var(--bansify-tertiary)] mb-2" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                       <path strokeLinecap="round" strokeLinejoin="round" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
                     </svg>
                     <div>
-                      <p className="text-base font-bold text-md-on-surface">{videoCount}</p>
-                      <p className="text-[9.5px] font-semibold uppercase tracking-wider text-md-on-surface-variant">VIDEOS</p>
+                      <p className="text-base font-bold text-[var(--bansify-on-surface)]">{videoCount}</p>
+                      <p className="text-[9.5px] font-semibold uppercase tracking-wider text-[var(--bansify-on-surface-variant)]">VIDEOS</p>
                     </div>
                   </div>
 
-                  <div className="p-3.5 rounded-2xl bg-md-surface-container border border-md-outline-variant/20 flex flex-col justify-between">
-                    <svg className="w-4 h-4 text-md-primary mb-2" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                  <div className="p-3.5 rounded-2xl bg-[var(--bansify-surface-container)] border border-[var(--bansify-outline-variant)]/20 flex flex-col justify-between">
+                    <svg className="w-4 h-4 text-[var(--bansify-primary)] mb-2" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                       <path strokeLinecap="round" strokeLinejoin="round" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4" />
                     </svg>
                     <div>
-                      <p className="text-base font-bold text-md-on-surface">{formatBytes(totalStorage)}</p>
-                      <p className="text-[9.5px] font-semibold uppercase tracking-wider text-md-on-surface-variant">STORAGE</p>
+                      <p className="text-base font-bold text-[var(--bansify-on-surface)]">{formatBytes(totalStorage)}</p>
+                      <p className="text-[9.5px] font-semibold uppercase tracking-wider text-[var(--bansify-on-surface-variant)]">STORAGE</p>
                     </div>
                   </div>
                 </div>
@@ -222,42 +222,42 @@ export function SettingsModal({
 
               {/* Detailed Profile Table */}
               <div className="space-y-2.5 pt-1 text-xs">
-                <div className="flex items-center justify-between py-1.5 border-b border-md-outline-variant/20">
-                  <span className="font-semibold text-md-on-surface-variant">Phone</span>
-                  <span className="font-mono font-semibold text-md-on-surface">{phoneText}</span>
+                <div className="flex items-center justify-between py-1.5 border-b border-[var(--bansify-outline-variant)]/20">
+                  <span className="font-semibold text-[var(--bansify-on-surface-variant)]">Phone</span>
+                  <span className="font-mono font-semibold text-[var(--bansify-on-surface)]">{phoneText}</span>
                 </div>
 
-                <div className="flex items-center justify-between py-1.5 border-b border-md-outline-variant/20">
-                  <span className="font-semibold text-md-on-surface-variant">Username</span>
-                  <span className="font-mono font-semibold text-md-primary">{usernameText}</span>
+                <div className="flex items-center justify-between py-1.5 border-b border-[var(--bansify-outline-variant)]/20">
+                  <span className="font-semibold text-[var(--bansify-on-surface-variant)]">Username</span>
+                  <span className="font-mono font-semibold text-[var(--bansify-primary)]">{usernameText}</span>
                 </div>
 
-                <div className="flex items-center justify-between py-1.5 border-b border-md-outline-variant/20">
-                  <span className="font-semibold text-md-on-surface-variant">Telegram ID</span>
-                  <span className="font-mono font-semibold text-md-on-surface">{telegramIdText}</span>
+                <div className="flex items-center justify-between py-1.5 border-b border-[var(--bansify-outline-variant)]/20">
+                  <span className="font-semibold text-[var(--bansify-on-surface-variant)]">Telegram ID</span>
+                  <span className="font-mono font-semibold text-[var(--bansify-on-surface)]">{telegramIdText}</span>
                 </div>
 
-                <div className="flex items-center justify-between py-1.5 border-b border-md-outline-variant/20">
-                  <span className="font-semibold text-md-on-surface-variant">Account Type</span>
-                  <span className="font-semibold text-md-on-surface">{accountTypeText}</span>
+                <div className="flex items-center justify-between py-1.5 border-b border-[var(--bansify-outline-variant)]/20">
+                  <span className="font-semibold text-[var(--bansify-on-surface-variant)]">Account Type</span>
+                  <span className="font-semibold text-[var(--bansify-on-surface)]">{accountTypeText}</span>
                 </div>
 
                 <div className="flex items-center justify-between py-1.5">
-                  <span className="font-semibold text-md-on-surface-variant">Linked on BansifyDrive</span>
-                  <span className="font-mono font-semibold text-md-on-surface">
+                  <span className="font-semibold text-[var(--bansify-on-surface-variant)]">Linked on BansifyDrive</span>
+                  <span className="font-mono font-semibold text-[var(--bansify-on-surface)]">
                     {new Date().toLocaleDateString()}
                   </span>
                 </div>
               </div>
 
               {/* Bottom Action Bar */}
-              <div className="flex items-center gap-3 pt-4 border-t border-md-outline-variant/20">
+              <div className="flex items-center gap-3 pt-4 border-t border-[var(--bansify-outline-variant)]/20">
                 <button
                   onClick={() => {
                     onClose();
                     onAddAccount();
                   }}
-                  className="flex-1 flex items-center justify-center gap-2 py-2.5 px-4 rounded-full bg-md-surface-container-high hover:bg-md-surface-container-highest text-md-on-surface text-xs font-semibold border border-md-outline-variant/20 transition-all cursor-pointer active:scale-95 min-h-[40px]"
+                  className="flex-1 flex items-center justify-center gap-2 py-2.5 px-4 rounded-full bg-[var(--bansify-surface-container-high)] hover:bg-[var(--bansify-surface-container-highest)] text-[var(--bansify-on-surface)] text-xs font-semibold border border-[var(--bansify-outline-variant)]/20 transition-all cursor-pointer active:scale-95 min-h-[40px]"
                 >
                   <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                     <path strokeLinecap="round" strokeLinejoin="round" d="M19 7.5v3m0 0v3m0-3h3m-3 0h-3m-2.25-4.125a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0zM4 19.235v-.11a6.375 6.375 0 0112.75 0v.109A12.318 12.318 0 0110.374 21c-2.331 0-4.512-.645-6.374-1.766z" />
@@ -274,7 +274,7 @@ export function SettingsModal({
                       onLogout();
                     }
                   }}
-                  className="flex-1 flex items-center justify-center gap-2 py-2.5 px-4 rounded-full bg-md-error-container text-md-on-error-container hover:brightness-95 text-xs font-semibold transition-all cursor-pointer active:scale-95 min-h-[40px]"
+                  className="flex-1 flex items-center justify-center gap-2 py-2.5 px-4 rounded-full bg-[var(--bansify-error-container)] text-[var(--bansify-on-error-container)] hover:brightness-95 text-xs font-semibold transition-all cursor-pointer active:scale-95 min-h-[40px]"
                 >
                   <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                     <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0013.5 3h-6a2.25 2.25 0 00-2.25 2.25v13.5A2.25 2.25 0 007.5 21h6a2.25 2.25 0 002.25-2.25V15M12 9l-3 3m0 0l3 3m-3-3h12.75" />
@@ -287,15 +287,15 @@ export function SettingsModal({
             /* Display Tab Content */
             <div className="space-y-6 pr-6">
               <div>
-                <h2 className="text-lg font-bold text-md-on-surface tracking-tight">Display</h2>
-                <p className="text-xs text-md-on-surface-variant font-medium mt-0.5">
+                <h2 className="text-lg font-bold text-[var(--bansify-on-surface)] tracking-tight">Display</h2>
+                <p className="text-xs text-[var(--bansify-on-surface-variant)] font-medium mt-0.5">
                   Customize application theme and appearance preferences.
                 </p>
               </div>
 
               {/* Theme Preference */}
               <div className="space-y-3">
-                <h4 className="text-[10px] font-semibold uppercase tracking-widest text-md-on-surface-variant">
+                <h4 className="text-[10px] font-semibold uppercase tracking-widest text-[var(--bansify-on-surface-variant)]">
                   THEME PREFERENCE
                 </h4>
 
@@ -310,8 +310,8 @@ export function SettingsModal({
                       onClick={() => setTheme(item.id as Theme)}
                       className={`p-4 rounded-2xl flex flex-col items-center gap-2.5 border transition-all cursor-pointer ${
                         theme === item.id
-                          ? "bg-[#0494f4] text-white border-[#0494f4] shadow-md shadow-[#0494f4]/25 font-bold"
-                          : "bg-md-surface-container border-md-outline-variant/20 text-md-on-surface hover:bg-md-surface-container-high"
+                          ? "bg-[var(--bansify-primary)] text-white border-[var(--bansify-primary)] shadow-md shadow-[var(--bansify-primary)]/25 font-bold"
+                          : "bg-[var(--bansify-surface-container)] border-[var(--bansify-outline-variant)]/20 text-[var(--bansify-on-surface)] hover:bg-[var(--bansify-surface-container-high)]"
                       }`}
                     >
                       <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -324,8 +324,8 @@ export function SettingsModal({
               </div>
 
               {/* Extra Preferences */}
-              <div className="space-y-3 pt-4 border-t border-md-outline-variant/20">
-                <h4 className="text-[10px] font-semibold uppercase tracking-widest text-md-on-surface-variant">
+              <div className="space-y-3 pt-4 border-t border-[var(--bansify-outline-variant)]/20">
+                <h4 className="text-[10px] font-semibold uppercase tracking-widest text-[var(--bansify-on-surface-variant)]">
                   NETWORK & SHARING
                 </h4>
 
@@ -334,15 +334,15 @@ export function SettingsModal({
                   <button
                     onClick={onJoinUpdateChannel}
                     disabled={joiningChannel}
-                    className="w-full flex items-center justify-between p-3.5 rounded-2xl bg-md-surface-container border border-md-outline-variant/20 hover:border-md-primary/30 text-md-on-surface text-xs font-semibold transition-all cursor-pointer"
+                    className="w-full flex items-center justify-between p-3.5 rounded-2xl bg-[var(--bansify-surface-container)] border border-[var(--bansify-outline-variant)]/20 hover:border-[var(--bansify-primary)]/30 text-[var(--bansify-on-surface)] text-xs font-semibold transition-all cursor-pointer"
                   >
                     <div className="flex items-center gap-2.5 min-w-0 pr-2">
-                      <svg className="w-4.5 h-4.5 text-md-primary shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                      <svg className="w-4.5 h-4.5 text-[var(--bansify-primary)] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                         <path strokeLinecap="round" strokeLinejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
                       </svg>
                       <span className="truncate">Join Updates Channel</span>
                     </div>
-                    <span className="text-[10px] font-mono text-md-primary bg-md-primary-container px-2 py-0.5 rounded-md shrink-0">
+                    <span className="text-[10px] font-mono text-[var(--bansify-primary)] bg-[var(--bansify-primary-container)] px-2 py-0.5 rounded-md shrink-0">
                       @bansifytech
                     </span>
                   </button>
@@ -350,17 +350,17 @@ export function SettingsModal({
 
                 {/* File Sharing Toggle — M3 switch: 52x32dp */}
                 {onToggleFileSharing && (
-                  <div className="flex items-center justify-between p-3.5 rounded-2xl bg-md-surface-container border border-md-outline-variant/20">
+                  <div className="flex items-center justify-between p-3.5 rounded-2xl bg-[var(--bansify-surface-container)] border border-[var(--bansify-outline-variant)]/20">
                     <div>
-                      <p className="text-xs font-bold text-md-on-surface">File Sharing Mode</p>
-                      <p className="text-[10px] text-md-on-surface-variant font-medium mt-0.5">Auto-invite worker bot for instant links</p>
+                      <p className="text-xs font-bold text-[var(--bansify-on-surface)]">File Sharing Mode</p>
+                      <p className="text-[10px] text-[var(--bansify-on-surface-variant)] font-medium mt-0.5">Auto-invite worker bot for instant links</p>
                     </div>
                     <button
                       onClick={onToggleFileSharing}
                       className={`w-[52px] h-[32px] rounded-full transition-colors relative cursor-pointer shrink-0 border-2 ${
                         fileSharingEnabled 
-                          ? "bg-md-primary border-md-primary" 
-                          : "bg-md-surface-container-highest border-md-outline"
+                          ? "bg-[var(--bansify-primary)] border-[var(--bansify-primary)]" 
+                          : "bg-[var(--bansify-surface-container-highest)] border-[var(--bansify-outline)]"
                       }`}
                     >
                       <div

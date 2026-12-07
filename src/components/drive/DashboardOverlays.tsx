@@ -9,17 +9,22 @@ import type {
   SavedAccount,
   UserProfile,
   GothwadSsoUser,
-  GothwadAccountItem,
 } from "../../types";
 import type { Theme } from "../../hooks/useTheme";
-import { Sidebar } from "./Sidebar";
 import { FileIcon } from "./FileIcon";
 
 export interface DashboardProps {
-  /** Rendered inside the Bansify shell: hide the app's own header and sidebar. */
+  /** Rendered inside the Drive shell: hide the app's own header and sidebar. */
   embedded?: boolean;
   /** Bumped by the shell when its Settings row is chosen. */
   settingsSignal?: number;
+  /** Opens the Drive navigation drawer (mobile) rendered by DriveShell. */
+  onOpenNav?: () => void;
+  /** Active root-level section from the shell: "my-drive" | "recent" | "starred". */
+  shellSection?: string;
+  storageUsedBytes?: number;
+  storageLimitBytes?: number;
+  favouriteFiles?: DriveFile[];
   client?: TelegramClient | null;
   driveConfig: DriveConfig;
   topics: TopicFolder[];
@@ -54,8 +59,6 @@ export interface DashboardProps {
   onPreview: (file: DriveFile) => void;
   allFiles: DriveFile[];
   recentFiles: DriveFile[];
-  indexing: boolean;
-  indexingProgress: { current: number; total: number };
   onDeleteFilesBatch: (files: DriveFile[]) => Promise<boolean>;
   theme: Theme;
   setTheme: (theme: Theme) => void;
@@ -71,13 +74,6 @@ export interface DashboardProps {
   onToggleFileSharing?: () => void;
   onOpenReceiveShare?: (hash?: string) => void;
   ssoUser?: GothwadSsoUser | null;
-  ssoAccounts?: GothwadAccountItem[];
-  ssoActiveId?: string | null;
-  authuser?: number;
-  onSwitchSsoAccount?: (acct: GothwadAccountItem) => void | Promise<void>;
-  onSignOutSsoSlot?: (slotId: string) => void | Promise<void>;
-  onSignOutAllSso?: () => void | Promise<void>;
-  onUnlinkVault?: () => void | Promise<void>;
 }
 
 export const FolderFilterSortBar: React.FC<{
@@ -119,8 +115,8 @@ export const FolderFilterSortBar: React.FC<{
           onClick={() => onSelectCategory(cat.id)}
           className={`px-4 py-2.5 rounded-2xl text-xs font-bold transition-all shrink-0 cursor-pointer flex items-center gap-2 border select-none ${
             selectedCategory === cat.id
-              ? "bg-[#0494f4] text-white border-[#0494f4] shadow-md shadow-[#0494f4]/20"
-              : "bg-gray-100 dark:bg-[#282828] text-gray-700 dark:text-gray-300 border-gray-200 dark:border-[#383838] hover:bg-gray-200 dark:hover:bg-[#333333]"
+              ? "bg-[var(--bansify-primary)] text-white border-[var(--bansify-primary)] shadow-md shadow-[var(--bansify-primary)]/20"
+              : "bg-[var(--bansify-surface-container-high)] text-[var(--bansify-on-surface)] border-[var(--bansify-outline-variant)] hover:bg-[var(--bansify-surface-container-highest)]"
           }`}
         >
           <FileIcon category={cat.id} className="w-4 h-4 shrink-0 filter drop-shadow-xs" />
@@ -129,23 +125,23 @@ export const FolderFilterSortBar: React.FC<{
       ))}
     </div>
     <div className="relative flex items-center gap-2 shrink-0 select-none" ref={sortDropdownRef}>
-      <span className="text-xs text-gray-500 dark:text-gray-400 font-bold uppercase tracking-wider">Sort:</span>
+      <span className="text-xs text-[var(--bansify-on-surface-variant)] font-bold uppercase tracking-wider">Sort:</span>
       <button
         onClick={onToggleSortDropdown}
-        className="bg-gray-100 dark:bg-[#282828] hover:bg-gray-200 dark:hover:bg-[#333333] text-gray-900 dark:text-gray-100 text-xs rounded-xl px-3 py-2 border border-gray-200 dark:border-[#383838] outline-none cursor-pointer focus:border-[#0494f4] font-bold tracking-tight flex items-center gap-1.5 min-w-[72px] justify-between transition-all"
+        className="bg-[var(--bansify-surface-container-high)] hover:bg-[var(--bansify-surface-container-highest)] text-[var(--bansify-on-surface)] text-xs rounded-xl px-3 py-2 border border-[var(--bansify-outline-variant)] outline-none cursor-pointer focus:border-[var(--bansify-primary)] font-bold tracking-tight flex items-center gap-1.5 min-w-[72px] justify-between transition-all"
       >
         <span className="capitalize">{sortBy}</span>
       </button>
       {showSortDropdown && (
-        <div className="absolute right-9 top-full mt-1.5 z-45 bg-white dark:bg-[#282828] border border-gray-200 dark:border-[#383838] rounded-2xl shadow-xl py-1.5 min-w-[100px] overflow-hidden animate-slide-down">
+        <div className="absolute right-9 top-full mt-1.5 z-45 bg-[var(--bansify-surface-container)] border border-[var(--bansify-outline-variant)] rounded-2xl shadow-xl py-1.5 min-w-[100px] overflow-hidden animate-slide-down">
           {(["date", "name", "size"] as const).map((opt) => (
             <button
               key={opt}
               onClick={() => onSelectSortBy(opt)}
               className={`w-full text-left px-4 py-2 text-xs font-semibold capitalize transition-colors ${
                 sortBy === opt
-                  ? "bg-[#0494f4] text-white"
-                  : "text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-[#333333]"
+                  ? "bg-[var(--bansify-primary)] text-white"
+                  : "text-[var(--bansify-on-surface)] hover:bg-[var(--bansify-surface-container-high)]"
               }`}
             >
               {opt}
@@ -155,14 +151,14 @@ export const FolderFilterSortBar: React.FC<{
       )}
       <button
         onClick={onToggleSortOrder}
-        className="p-2 rounded-xl bg-gray-100 dark:bg-[#282828] hover:bg-gray-200 dark:hover:bg-[#333333] text-gray-700 dark:text-gray-300 transition-colors cursor-pointer border border-gray-200 dark:border-[#383838] active:scale-90 mr-2"
+        className="p-2 rounded-xl bg-[var(--bansify-surface-container-high)] hover:bg-[var(--bansify-surface-container-highest)] text-[var(--bansify-on-surface)] transition-colors cursor-pointer border border-[var(--bansify-outline-variant)] active:scale-90 mr-2"
         title={sortOrder === "asc" ? "Sort Ascending" : "Sort Descending"}
       >
         {sortOrder === "asc" ? "↑" : "↓"}
       </button>
       <button
         onClick={onCycleGridBoxSize}
-        className="p-2 rounded-xl bg-gray-100 dark:bg-[#282828] hover:bg-gray-200 dark:hover:bg-[#333333] text-gray-700 dark:text-gray-300 transition-all cursor-pointer border border-gray-200 dark:border-[#383838] active:scale-90"
+        className="p-2 rounded-xl bg-[var(--bansify-surface-container-high)] hover:bg-[var(--bansify-surface-container-highest)] text-[var(--bansify-on-surface)] transition-all cursor-pointer border border-[var(--bansify-outline-variant)] active:scale-90"
         title={`Grid Layout: ${gridBoxSize}`}
       >
         ⊞
@@ -189,18 +185,18 @@ export const FloatingSelectionDock: React.FC<FloatingSelectionDockProps> = ({
   if (selectedCount === 0) return null;
   return (
     <div
-      className="fixed bottom-4 sm:bottom-6 left-1/2 -translate-x-1/2 z-40 glass rounded-[20px] sm:rounded-[24px] px-3.5 sm:px-6 py-2.5 sm:py-3.5 flex items-center gap-2.5 sm:gap-4 shadow-[0_20px_50px_-10px_rgba(0,0,0,0.3)] animate-scale-in border border-[#0494f4]/30 max-w-[95vw] sm:max-w-none overflow-x-auto no-scrollbar"
+      className="fixed bottom-4 sm:bottom-6 left-1/2 -translate-x-1/2 z-40 bg-[var(--bansify-surface-container-high)]/95 backdrop-blur-xl rounded-[20px] sm:rounded-[24px] px-3.5 sm:px-6 py-2.5 sm:py-3.5 flex items-center gap-2.5 sm:gap-4 shadow-[0_20px_50px_-10px_rgba(0,0,0,0.3)] animate-scale-in border border-[var(--bansify-primary)]/30 max-w-[95vw] sm:max-w-none overflow-x-auto no-scrollbar"
       style={{ backdropFilter: "blur(24px)", WebkitBackdropFilter: "blur(24px)" }}
     >
-      <div className="text-[11px] font-black text-md-on-surface shrink-0 uppercase tracking-wider select-none flex items-center whitespace-nowrap">
-        <span className="text-[#0494f4] font-black text-sm mr-1.5">{selectedCount}</span>
+      <div className="text-[11px] font-black text-[var(--bansify-on-surface)] shrink-0 uppercase tracking-wider select-none flex items-center whitespace-nowrap">
+        <span className="text-[var(--bansify-primary)] font-black text-sm mr-1.5">{selectedCount}</span>
         <span>Selected</span>
       </div>
-      <div className="h-5 w-[1px] bg-gray-200 dark:bg-gray-700 shrink-0" />
+      <div className="h-5 w-[1px] bg-[var(--bansify-outline-variant)] shrink-0" />
       <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
         <button
           onClick={onMoveCopy}
-          className="flex items-center justify-center gap-1.5 h-9 px-3.5 sm:px-4 rounded-xl bg-[#0494f4]/10 hover:bg-[#0494f4]/20 text-[#0494f4] text-xs font-bold border border-[#0494f4]/20 active:scale-95 transition-all cursor-pointer select-none whitespace-nowrap shrink-0"
+          className="flex items-center justify-center gap-1.5 h-9 px-3.5 sm:px-4 rounded-xl bg-[var(--bansify-primary)]/10 hover:bg-[var(--bansify-primary)]/20 text-[var(--bansify-primary)] text-xs font-bold border border-[var(--bansify-primary)]/20 active:scale-95 transition-all cursor-pointer select-none whitespace-nowrap shrink-0"
         >
           <svg className="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}>
             <path strokeLinecap="round" strokeLinejoin="round" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
@@ -209,7 +205,7 @@ export const FloatingSelectionDock: React.FC<FloatingSelectionDockProps> = ({
         </button>
         <button
           onClick={onBatchDownload}
-          className="flex items-center justify-center gap-1.5 h-9 px-3.5 sm:px-4.5 rounded-xl bg-[#0494f4] hover:bg-[#0383d8] text-white text-xs font-bold shadow-sm shadow-[#0494f4]/25 active:scale-95 transition-all cursor-pointer select-none border border-[#0494f4]/20 whitespace-nowrap shrink-0"
+          className="flex items-center justify-center gap-1.5 h-9 px-3.5 sm:px-4.5 rounded-xl bg-[var(--bansify-primary)] hover:bg-[var(--bansify-primary-container)] text-white text-xs font-bold shadow-sm shadow-[var(--bansify-primary)]/25 active:scale-95 transition-all cursor-pointer select-none border border-[var(--bansify-primary)]/20 whitespace-nowrap shrink-0"
         >
           <svg className="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}>
             <path strokeLinecap="round" strokeLinejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
@@ -227,7 +223,7 @@ export const FloatingSelectionDock: React.FC<FloatingSelectionDockProps> = ({
         </button>
         <button
           onClick={onCancelSelection}
-          className="flex items-center justify-center h-9 px-3 sm:px-4 rounded-xl bg-gray-100 hover:bg-gray-200 dark:bg-[#333333] dark:hover:bg-[#404040] text-gray-700 dark:text-gray-300 text-xs font-bold active:scale-95 transition-all cursor-pointer select-none whitespace-nowrap shrink-0"
+          className="flex items-center justify-center h-9 px-3 sm:px-4 rounded-xl bg-[var(--bansify-surface-container-high)] hover:bg-[var(--bansify-surface-container-highest)] text-[var(--bansify-on-surface)] text-xs font-bold active:scale-95 transition-all cursor-pointer select-none whitespace-nowrap shrink-0"
         >
           Cancel
         </button>
@@ -264,134 +260,54 @@ export const RecentUploadContextMenu: React.FC<RecentUploadContextMenuProps> = (
   onDeleteFile,
 }) => (
   <div
-    className="fixed z-[100] bg-md-surface-container backdrop-blur-xl border border-md-outline-variant/30 rounded-[12px] py-2 min-w-[170px] animate-scale-in select-none text-left"
+    className="fixed z-[100] bg-[var(--bansify-surface-container)] backdrop-blur-xl border border-[var(--bansify-outline-variant)]/30 rounded-[12px] py-2 min-w-[170px] animate-scale-in select-none text-left"
     style={{ top: `${y}px`, left: `${x}px` }}
     onClick={(e) => e.stopPropagation()}
   >
     <button
       onClick={() => { onPreview(file); onClose(); }}
-      className="w-full text-left px-3.5 py-2.5 text-xs font-medium text-md-on-surface hover:bg-md-surface-container-high flex items-center gap-2 cursor-pointer transition-colors min-h-[40px]"
+      className="w-full text-left px-3.5 py-2.5 text-xs font-medium text-[var(--bansify-on-surface)] hover:bg-[var(--bansify-surface-container-high)] flex items-center gap-2 cursor-pointer transition-colors min-h-[40px]"
     >
       Open / View
     </button>
     <button
       onClick={() => { onOpenDetails(file); onClose(); }}
-      className="w-full text-left px-3.5 py-2.5 text-xs font-medium text-md-on-surface hover:bg-md-surface-container-high flex items-center gap-2 cursor-pointer transition-colors min-h-[40px]"
+      className="w-full text-left px-3.5 py-2.5 text-xs font-medium text-[var(--bansify-on-surface)] hover:bg-[var(--bansify-surface-container-high)] flex items-center gap-2 cursor-pointer transition-colors min-h-[40px]"
     >
       Details
     </button>
     <button
       onClick={() => { void onDownload(file); onClose(); }}
-      className="w-full text-left px-3.5 py-2.5 text-xs font-medium text-md-on-surface hover:bg-md-surface-container-high flex items-center gap-2 cursor-pointer transition-colors min-h-[40px]"
+      className="w-full text-left px-3.5 py-2.5 text-xs font-medium text-[var(--bansify-on-surface)] hover:bg-[var(--bansify-surface-container-high)] flex items-center gap-2 cursor-pointer transition-colors min-h-[40px]"
     >
       Download
     </button>
     <button
       onClick={() => { onOpenMoveCopy([file]); onClose(); }}
-      className="w-full text-left px-3.5 py-2.5 text-xs font-medium text-md-on-surface hover:bg-md-surface-container-high flex items-center gap-2 cursor-pointer transition-colors min-h-[40px]"
+      className="w-full text-left px-3.5 py-2.5 text-xs font-medium text-[var(--bansify-on-surface)] hover:bg-[var(--bansify-surface-container-high)] flex items-center gap-2 cursor-pointer transition-colors min-h-[40px]"
     >
       Move / Copy
     </button>
     {onShare && (
       <button
         onClick={() => { onShare(file); onClose(); }}
-        className="w-full text-left px-3.5 py-2.5 text-xs font-medium text-md-on-surface hover:bg-md-surface-container-high flex items-center gap-2 cursor-pointer transition-colors min-h-[40px]"
+        className="w-full text-left px-3.5 py-2.5 text-xs font-medium text-[var(--bansify-on-surface)] hover:bg-[var(--bansify-surface-container-high)] flex items-center gap-2 cursor-pointer transition-colors min-h-[40px]"
       >
         Share File
       </button>
     )}
-    <div className="h-[1px] bg-md-outline-variant/30 my-1" />
+    <div className="h-[1px] bg-[var(--bansify-outline-variant)]/30 my-1" />
     <button
       onClick={() => { onRenameFile(file); onClose(); }}
-      className="w-full text-left px-3.5 py-2.5 text-xs font-medium text-md-on-surface hover:bg-md-surface-container-high flex items-center gap-2 cursor-pointer transition-colors min-h-[40px]"
+      className="w-full text-left px-3.5 py-2.5 text-xs font-medium text-[var(--bansify-on-surface)] hover:bg-[var(--bansify-surface-container-high)] flex items-center gap-2 cursor-pointer transition-colors min-h-[40px]"
     >
       Rename
     </button>
     <button
       onClick={() => { onDeleteFile(file); onClose(); }}
-      className="w-full text-left px-3.5 py-2.5 text-xs font-medium text-md-error hover:bg-md-error-container/30 flex items-center gap-2 cursor-pointer transition-colors min-h-[40px]"
+      className="w-full text-left px-3.5 py-2.5 text-xs font-medium text-[var(--bansify-error)] hover:bg-[var(--bansify-error-container)]/30 flex items-center gap-2 cursor-pointer transition-colors min-h-[40px]"
     >
       Delete
     </button>
   </div>
 );
-
-interface MobileSidebarDrawerProps {
-  open: boolean;
-  topics: TopicFolder[];
-  activeFolderId: number | null;
-  allFiles: DriveFile[];
-  indexing: boolean;
-  indexingProgress: { current: number; total: number };
-  onClose: () => void;
-  onFolderClick: (id: number) => void;
-  onCreateFolder: () => void;
-  onBackToRoot: () => void;
-  onJoinUpdateChannel?: () => void | Promise<void>;
-  joiningChannel?: boolean;
-}
-
-export const MobileSidebarDrawer: React.FC<MobileSidebarDrawerProps> = ({
-  open,
-  topics,
-  activeFolderId,
-  allFiles,
-  indexing,
-  indexingProgress,
-  onClose,
-  onFolderClick,
-  onCreateFolder,
-  onBackToRoot,
-  onJoinUpdateChannel,
-  joiningChannel,
-}) => {
-  if (!open) return null;
-  return (
-    <div className="fixed inset-0 z-50 flex lg:hidden">
-      <div
-        className="fixed inset-0 bg-black/60 backdrop-blur-md animate-fade-in"
-        onClick={onClose}
-      />
-      <div className="relative flex flex-col w-72 max-w-[85vw] bg-white dark:bg-[#212121] h-full shadow-[0_20px_50px_rgba(0,0,0,0.5)] border-r border-gray-200 dark:border-[#383838] animate-slide-right select-none z-50">
-        <div className="p-4 border-b border-gray-200 dark:border-[#383838] flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <img src="/icon-192.png" alt="Bansify Drive" className="w-6 h-6 rounded-lg object-contain" />
-            <span className="text-xs font-bold text-gray-900 dark:text-white">Bansify Drive</span>
-          </div>
-          <button
-            onClick={onClose}
-            className="p-1.5 rounded-xl hover:bg-gray-100 dark:hover:bg-[#2c2c2c] text-gray-500 hover:text-gray-900 dark:hover:text-white cursor-pointer active:scale-90"
-          >
-            <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-            </svg>
-          </button>
-        </div>
-        <div className="flex-1 overflow-hidden">
-          <Sidebar
-            className="w-full flex flex-col h-full bg-transparent select-none"
-            folders={topics}
-            activeFolderId={activeFolderId}
-            onFolderClick={(id) => {
-              onFolderClick(id);
-              onClose();
-            }}
-            onCreateFolder={() => {
-              onClose();
-              onCreateFolder();
-            }}
-            onBackToRoot={() => {
-              onBackToRoot();
-              onClose();
-            }}
-            allFiles={allFiles}
-            indexing={indexing}
-            indexingProgress={indexingProgress}
-            onJoinUpdateChannel={onJoinUpdateChannel}
-            joiningChannel={joiningChannel}
-          />
-        </div>
-      </div>
-    </div>
-  );
-};

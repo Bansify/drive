@@ -51,30 +51,30 @@ export function StartupStatusView({
   if (startupState.phase === "identity_error") {
     const isRoutingHtml = startupState.errorKind === "routing_html";
     return (
-      <div className="min-h-[calc(100vh-4rem)] flex items-center justify-center p-4 bg-md-background text-md-on-background">
-        <div className="max-w-md w-full bg-md-surface-container rounded-2xl p-6 border border-md-outline-variant/30 shadow-lg space-y-4">
+      <div className="min-h-[calc(100vh-4rem)] flex items-center justify-center p-4 bg-[var(--bansify-background)] text-[var(--bansify-on-background)]">
+        <div className="max-w-md w-full bg-[var(--bansify-surface-container)] rounded-2xl p-6 border border-[var(--bansify-outline-variant)]/30 shadow-lg space-y-4">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-amber-500/15 text-amber-500 flex items-center justify-center font-bold text-lg shrink-0">
               !
             </div>
             <div>
-              <h2 className="text-base font-bold text-md-on-surface">
+              <h2 className="text-base font-bold text-[var(--bansify-on-surface)]">
                 {isRoutingHtml ? "API Route Configuration Required" : "Identity Service Temporarily Unavailable"}
               </h2>
-              <p className="text-xs text-md-on-surface-variant">
+              <p className="text-xs text-[var(--bansify-on-surface-variant)]">
                 Error code: <span className="font-mono">{startupState.errorKind}</span>
               </p>
             </div>
           </div>
 
-          <p className="text-xs text-md-on-surface-variant leading-relaxed">
+          <p className="text-xs text-[var(--bansify-on-surface-variant)] leading-relaxed">
             {startupState.errorMessage ||
               "Could not verify your Bansify identity. Your cloud vault has not been modified and you have not been signed out."}
           </p>
 
           {isRoutingHtml && (
-            <div className="p-3 rounded-xl bg-md-surface-container-high border border-md-outline-variant/30 text-[11px] text-md-on-surface-variant space-y-1">
-              <p className="font-semibold text-md-on-surface">Cloudflare Routing Diagnosis:</p>
+            <div className="p-3 rounded-xl bg-[var(--bansify-surface-container-high)] border border-[var(--bansify-outline-variant)]/30 text-[11px] text-[var(--bansify-on-surface-variant)] space-y-1">
+              <p className="font-semibold text-[var(--bansify-on-surface)]">Cloudflare Routing Diagnosis:</p>
               <p>
                 The browser received an HTML document from <code className="font-mono">/api/*</code> instead of JSON. Ensure the Cloudflare Worker route <code className="font-mono">drive.bansify.com/api/*</code> is bound to the <code className="font-mono">drive</code> Worker.
               </p>
@@ -85,13 +85,13 @@ export function StartupStatusView({
             <button
               type="button"
               onClick={onRetry}
-              className="flex-1 py-2.5 px-4 rounded-xl bg-[#0494f4] hover:bg-[#0380d4] text-white text-xs font-bold transition-colors cursor-pointer"
+              className="flex-1 py-2.5 px-4 rounded-xl bg-[var(--bansify-primary)] hover:bg-[var(--bansify-primary-container)] text-white text-xs font-bold transition-colors cursor-pointer"
             >
               Retry Identity Verification
             </button>
             <a
               href={buildSsoSignInUrl(slotUrl(authuser))}
-              className="py-2.5 px-4 rounded-xl bg-md-surface-container-high hover:bg-md-surface-container-highest text-md-on-surface text-xs font-semibold transition-colors"
+              className="py-2.5 px-4 rounded-xl bg-[var(--bansify-surface-container-high)] hover:bg-[var(--bansify-surface-container-highest)] text-[var(--bansify-on-surface)] text-xs font-semibold transition-colors"
             >
               Open Bansify Accounts
             </a>
@@ -104,23 +104,23 @@ export function StartupStatusView({
   if (startupState.phase === "vault_error") {
     const isCorrupt = startupState.vaultCorrupt || startupState.errorKind === "corrupt_ciphertext";
     return (
-      <div className="min-h-[calc(100vh-4rem)] flex items-center justify-center p-4 bg-md-background text-md-on-background">
-        <div className="max-w-md w-full bg-md-surface-container rounded-2xl p-6 border border-md-outline-variant/30 shadow-lg space-y-4">
+      <div className="min-h-[calc(100vh-4rem)] flex items-center justify-center p-4 bg-[var(--bansify-background)] text-[var(--bansify-on-background)]">
+        <div className="max-w-md w-full bg-[var(--bansify-surface-container)] rounded-2xl p-6 border border-[var(--bansify-outline-variant)]/30 shadow-lg space-y-4">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-red-500/15 text-red-500 flex items-center justify-center font-bold text-lg shrink-0">
               !
             </div>
             <div>
-              <h2 className="text-base font-bold text-md-on-surface">
+              <h2 className="text-base font-bold text-[var(--bansify-on-surface)]">
                 {isCorrupt ? "Encrypted Cloud Vault Protected" : "Cloud Vault Temporarily Unreachable"}
               </h2>
-              <p className="text-xs text-md-on-surface-variant">
+              <p className="text-xs text-[var(--bansify-on-surface-variant)]">
                 Account: {ssoUser?.email || "Verified Account"}
               </p>
             </div>
           </div>
 
-          <p className="text-xs text-md-on-surface-variant leading-relaxed">
+          <p className="text-xs text-[var(--bansify-on-surface-variant)] leading-relaxed">
             {startupState.errorMessage ||
               (isCorrupt
                 ? "Your encrypted vault row exists in Cloudflare D1, but could not be decrypted with the current server key. To prevent data loss, your existing vault ciphertext is locked against automatic overwrite."
@@ -131,7 +131,7 @@ export function StartupStatusView({
             <button
               type="button"
               onClick={onRetry}
-              className="w-full py-2.5 px-4 rounded-xl bg-[#0494f4] hover:bg-[#0380d4] text-white text-xs font-bold transition-colors cursor-pointer"
+              className="w-full py-2.5 px-4 rounded-xl bg-[var(--bansify-primary)] hover:bg-[var(--bansify-primary-container)] text-white text-xs font-bold transition-colors cursor-pointer"
             >
               Retry Loading Cloud Vault
             </button>
@@ -140,7 +140,7 @@ export function StartupStatusView({
               <button
                 type="button"
                 onClick={() => void handleCopyBackup()}
-                className="w-full py-2.5 px-4 rounded-xl bg-md-surface-container-high hover:bg-md-surface-container-highest text-md-on-surface text-xs font-semibold transition-colors cursor-pointer"
+                className="w-full py-2.5 px-4 rounded-xl bg-[var(--bansify-surface-container-high)] hover:bg-[var(--bansify-surface-container-highest)] text-[var(--bansify-on-surface)] text-xs font-semibold transition-colors cursor-pointer"
               >
                 {copiedBackup ? "Copied Local Session Backup!" : "Copy Local Session Backup String"}
               </button>
@@ -172,7 +172,7 @@ export function StartupStatusView({
                   <button
                     type="button"
                     onClick={() => setConfirmingOverwrite(false)}
-                    className="py-2 px-3 rounded-lg bg-md-surface-container-high text-md-on-surface text-xs font-semibold cursor-pointer"
+                    className="py-2 px-3 rounded-lg bg-[var(--bansify-surface-container-high)] text-[var(--bansify-on-surface)] text-xs font-semibold cursor-pointer"
                   >
                     Cancel
                   </button>
@@ -187,19 +187,19 @@ export function StartupStatusView({
 
   if (startupState.phase === "telegram_connecting") {
     return (
-      <div className="min-h-[calc(100vh-4rem)] flex items-center justify-center p-4 bg-md-background text-md-on-background">
-        <div className="max-w-sm w-full bg-md-surface-container rounded-2xl p-6 border border-md-outline-variant/30 shadow-md text-center space-y-4">
-          <div className="w-9 h-9 mx-auto rounded-full border-3 border-[#0494f4] border-t-transparent animate-spin" />
+      <div className="min-h-[calc(100vh-4rem)] flex items-center justify-center p-4 bg-[var(--bansify-background)] text-[var(--bansify-on-background)]">
+        <div className="max-w-sm w-full bg-[var(--bansify-surface-container)] rounded-2xl p-6 border border-[var(--bansify-outline-variant)]/30 shadow-md text-center space-y-4">
+          <div className="w-9 h-9 mx-auto rounded-full border-3 border-[var(--bansify-primary)] border-t-transparent animate-spin" />
           <div className="space-y-1">
-            <h2 className="text-sm font-bold text-md-on-surface">Connecting Telegram MTProto Engine</h2>
-            <p className="text-xs text-md-on-surface-variant">
+            <h2 className="text-sm font-bold text-[var(--bansify-on-surface)]">Connecting Telegram MTProto Engine</h2>
+            <p className="text-xs text-[var(--bansify-on-surface-variant)]">
               Restoring your encrypted cloud vault for {ssoUser?.email || "your account"}...
             </p>
           </div>
           <button
             type="button"
             onClick={onRetry}
-            className="py-2 px-4 rounded-xl bg-md-surface-container-high hover:bg-md-surface-container-highest text-md-on-surface text-xs font-semibold transition-colors cursor-pointer"
+            className="py-2 px-4 rounded-xl bg-[var(--bansify-surface-container-high)] hover:bg-[var(--bansify-surface-container-highest)] text-[var(--bansify-on-surface)] text-xs font-semibold transition-colors cursor-pointer"
           >
             Retry Connection
           </button>
@@ -210,12 +210,12 @@ export function StartupStatusView({
 
   if (startupState.phase === "telegram_error") {
     return (
-      <div className="min-h-[calc(100vh-4rem)] flex items-center justify-center p-4 bg-md-background text-md-on-background">
-        <div className="max-w-md w-full bg-md-surface-container rounded-2xl p-6 border border-md-outline-variant/30 shadow-lg space-y-4">
-          <h2 className="text-base font-bold text-md-on-surface">
+      <div className="min-h-[calc(100vh-4rem)] flex items-center justify-center p-4 bg-[var(--bansify-background)] text-[var(--bansify-on-background)]">
+        <div className="max-w-md w-full bg-[var(--bansify-surface-container)] rounded-2xl p-6 border border-[var(--bansify-outline-variant)]/30 shadow-lg space-y-4">
+          <h2 className="text-base font-bold text-[var(--bansify-on-surface)]">
             Telegram Connection Timed Out
           </h2>
-          <p className="text-xs text-md-on-surface-variant leading-relaxed">
+          <p className="text-xs text-[var(--bansify-on-surface-variant)] leading-relaxed">
             {startupState.errorMessage ||
               "Your encrypted cloud vault is safe, but the browser could not finish connecting to Telegram right now."}
           </p>
@@ -223,14 +223,14 @@ export function StartupStatusView({
             <button
               type="button"
               onClick={onRetry}
-              className="w-full py-2.5 px-4 rounded-xl bg-[#0494f4] hover:bg-[#0380d4] text-white text-xs font-bold transition-colors cursor-pointer"
+              className="w-full py-2.5 px-4 rounded-xl bg-[var(--bansify-primary)] hover:bg-[var(--bansify-primary-container)] text-white text-xs font-bold transition-colors cursor-pointer"
             >
               Reconnect Telegram Vault
             </button>
             <button
               type="button"
               onClick={onShowManualRelink}
-              className="w-full py-2 px-4 rounded-xl bg-md-surface-container-high hover:bg-md-surface-container-highest text-md-on-surface text-xs font-semibold transition-colors cursor-pointer"
+              className="w-full py-2 px-4 rounded-xl bg-[var(--bansify-surface-container-high)] hover:bg-[var(--bansify-surface-container-highest)] text-[var(--bansify-on-surface)] text-xs font-semibold transition-colors cursor-pointer"
             >
               Link a Different Telegram Session
             </button>
@@ -243,26 +243,26 @@ export function StartupStatusView({
   if (startupState.legacySessionAvailable) {
     return (
       <div className="max-w-md mx-auto mt-4 px-4">
-        <div className="p-4 rounded-2xl bg-md-surface-container border border-[#0494f4]/30 flex flex-col gap-2.5">
-          <p className="text-xs font-bold text-md-on-surface">
+        <div className="p-4 rounded-2xl bg-[var(--bansify-surface-container)] border border-[var(--bansify-primary)]/30 flex flex-col gap-2.5">
+          <p className="text-xs font-bold text-[var(--bansify-on-surface)]">
             Existing Local Telegram Session Detected
           </p>
-          <p className="text-[11px] text-md-on-surface-variant leading-relaxed">
-            A legacy Telegram session exists in this browser. To protect multi-account isolation, it was not imported automatically into <span className="font-semibold text-md-on-surface">{ssoUser?.email || "this account"}</span>.
+          <p className="text-[11px] text-[var(--bansify-on-surface-variant)] leading-relaxed">
+            A legacy Telegram session exists in this browser. To protect multi-account isolation, it was not imported automatically into <span className="font-semibold text-[var(--bansify-on-surface)]">{ssoUser?.email || "this account"}</span>.
           </p>
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               disabled={importingLegacy}
               onClick={() => void handleImportLegacy()}
-              className="py-2 px-3 rounded-xl bg-[#0494f4] hover:bg-[#0380d4] text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+              className="py-2 px-3 rounded-xl bg-[var(--bansify-primary)] hover:bg-[var(--bansify-primary-container)] text-white text-xs font-bold cursor-pointer disabled:opacity-50"
             >
               {importingLegacy ? "Importing..." : "Link Local Session to This Account"}
             </button>
             <button
               type="button"
               onClick={() => void handleCopyBackup()}
-              className="py-2 px-3 rounded-xl bg-md-surface-container-high text-md-on-surface text-xs font-semibold cursor-pointer"
+              className="py-2 px-3 rounded-xl bg-[var(--bansify-surface-container-high)] text-[var(--bansify-on-surface)] text-xs font-semibold cursor-pointer"
             >
               {copiedBackup ? "Copied Backup!" : "Export Backup"}
             </button>
@@ -302,11 +302,11 @@ export function VaultSyncBanner({
 
   return (
     <div className="bg-amber-500/15 border-b border-amber-500/30 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
-      <div className="text-md-on-surface">
+      <div className="text-[var(--bansify-on-surface)]">
         <span className="font-bold text-amber-500">Cloud Vault Sync Pending: </span>
         <span>{vaultSyncState.saveError}</span>
         {vaultSyncState.migrationPending && (
-          <span className="ml-1 text-md-on-surface-variant">
+          <span className="ml-1 text-[var(--bansify-on-surface-variant)]">
             (Your local session copy has been preserved until cloud save succeeds.)
           </span>
         )}
@@ -324,7 +324,7 @@ export function VaultSyncBanner({
           <button
             type="button"
             onClick={() => void handleCopy()}
-            className="px-2.5 py-1 rounded-lg bg-md-surface-container-high text-md-on-surface font-semibold cursor-pointer"
+            className="px-2.5 py-1 rounded-lg bg-[var(--bansify-surface-container-high)] text-[var(--bansify-on-surface)] font-semibold cursor-pointer"
           >
             {copied ? "Copied!" : "Backup Session"}
           </button>

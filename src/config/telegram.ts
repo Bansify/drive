@@ -140,12 +140,14 @@ export const SYSTEM_VERSION =
 
 /**
  * Primary signature embedded in the group description so the radar can
- * discover the drive across devices. Recognizes both `#BansifyDrive_v1`
- * and legacy `#TgCloudDrive_v1` for 100% backward compatibility.
+ * discover the drive across devices. Recognizes `#BansifyDrive_v1` plus the
+ * two historical signatures (`#GothwadDrive_v1`, `#TgCloudDrive_v1`) so
+ * existing deployments and cached groups keep working forever.
  */
 export const DRIVE_SIGNATURE = "#BansifyDrive_v1";
+export const GOTHWAD_DRIVE_SIGNATURE = "#GothwadDrive_v1";
 export const LEGACY_DRIVE_SIGNATURE = "#TgCloudDrive_v1";
-export const ALL_DRIVE_SIGNATURES = [DRIVE_SIGNATURE, LEGACY_DRIVE_SIGNATURE] as const;
+export const ALL_DRIVE_SIGNATURES = [DRIVE_SIGNATURE, GOTHWAD_DRIVE_SIGNATURE, LEGACY_DRIVE_SIGNATURE] as const;
 
 export function hasDriveSignature(bioOrAbout?: string | null): boolean {
   if (!bioOrAbout) return false;

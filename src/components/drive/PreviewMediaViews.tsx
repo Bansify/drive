@@ -191,7 +191,7 @@ export const VideoPreviewView: React.FC<VideoPreviewViewProps> = ({
         {onDownload && (
           <button
             onClick={(e) => { e.stopPropagation(); void onDownload(); }}
-            className="px-5 py-2.5 rounded-xl bg-brand-500 hover:bg-brand-400 text-white font-medium text-sm flex items-center gap-2 transition-all shadow-lg cursor-pointer active:scale-95"
+            className="px-5 py-2.5 rounded-xl bg-[var(--bansify-primary-container)] hover:bg-[var(--bansify-inverse-primary)] text-white font-medium text-sm flex items-center gap-2 transition-all shadow-lg cursor-pointer active:scale-95"
           >
             Download Video ({formatBytes(file.size)})
           </button>
@@ -254,7 +254,7 @@ export const VideoPreviewView: React.FC<VideoPreviewViewProps> = ({
           <div className="relative w-full mb-2.5 group/seek">
             <div className="absolute top-1/2 -translate-y-1/2 left-0 h-1 rounded-full bg-white/[0.12] w-full" />
             <div className="absolute top-1/2 -translate-y-1/2 left-0 h-1 rounded-full bg-white/20 transition-all" style={{ width: `${videoDuration > 0 ? (videoBuffered / videoDuration) * 100 : 0}%` }} />
-            <div className="absolute top-1/2 -translate-y-1/2 left-0 h-1 rounded-full bg-brand-400 transition-all" style={{ width: `${videoDuration > 0 ? (videoTime / videoDuration) * 100 : 0}%` }} />
+            <div className="absolute top-1/2 -translate-y-1/2 left-0 h-1 rounded-full bg-[var(--bansify-inverse-primary)] transition-all" style={{ width: `${videoDuration > 0 ? (videoTime / videoDuration) * 100 : 0}%` }} />
             <input
               type="range"
               min={0}
@@ -317,7 +317,7 @@ export const VideoPreviewView: React.FC<VideoPreviewViewProps> = ({
                       key={speed}
                       onClick={(e) => { e.stopPropagation(); setPlaybackSpeed(speed); setShowSpeedMenu(false); }}
                       className={`w-full px-3 py-1.5 text-left text-xs font-medium transition-colors cursor-pointer ${
-                        playbackSpeed === speed ? "text-brand-400 bg-brand-500/10" : "text-white/70 hover:bg-white/[0.06] hover:text-white"
+                        playbackSpeed === speed ? "text-[var(--bansify-inverse-primary)] bg-[var(--bansify-primary-container)]/10" : "text-white/70 hover:bg-white/[0.06] hover:text-white"
                       }`}
                     >
                       {speed}x{speed === 1 ? " (Normal)" : ""}

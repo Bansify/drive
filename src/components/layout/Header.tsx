@@ -204,12 +204,12 @@ export function Header({
   };
 
   return (
-    <header className="sticky top-0 z-40 glass border-b border-md-outline-variant/30">
+    <header className="sticky top-0 z-40 bg-[var(--bansify-surface-container-low)]/90 backdrop-blur-xl border-b border-[var(--bansify-outline-variant)]/30">
       <div className="flex items-center justify-between px-2.5 sm:px-4 lg:px-6 h-16 gap-1.5 sm:gap-4">
         {onMenuClick && (
           <button
             onClick={onMenuClick}
-            className="lg:hidden w-9 h-9 sm:w-11 sm:h-11 rounded-full bg-transparent hover:bg-md-surface-container-high text-md-on-surface-variant flex items-center justify-center transition-all cursor-pointer active:scale-90 shrink-0"
+            className="lg:hidden w-9 h-9 sm:w-11 sm:h-11 rounded-full bg-transparent hover:bg-[var(--bansify-surface-container-high)] text-[var(--bansify-on-surface-variant)] flex items-center justify-center transition-all cursor-pointer active:scale-90 shrink-0"
             title="Open Menu"
           >
             <svg className="w-5 h-5 sm:w-6 sm:h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -229,11 +229,11 @@ export function Header({
             }}
           />
           <div className="min-w-0">
-            <h1 className="text-xs sm:text-sm font-bold text-md-on-surface leading-tight flex items-center gap-1 truncate">
-              <span className="text-[#0494f4]">Bansify</span>
+            <h1 className="text-xs sm:text-sm font-bold text-[var(--bansify-on-surface)] leading-tight flex items-center gap-1 truncate">
+              <span className="text-[var(--bansify-primary)]">Bansify</span>
               <span className="hidden xs:inline">Drive</span>
             </h1>
-            <p className="text-[9px] sm:text-[10px] text-md-on-surface-variant leading-tight font-medium truncate hidden md:block">
+            <p className="text-[9px] sm:text-[10px] text-[var(--bansify-on-surface-variant)] leading-tight font-medium truncate hidden md:block">
               {driveTitle === "Bansify Drive" || driveTitle === "TG Cloud Drive" ? "Telegram Cloud Storage" : driveTitle}
             </p>
           </div>
@@ -245,15 +245,15 @@ export function Header({
             placeholder="Search in Drive"
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
-            className="!bg-md-surface-container !border-md-outline-variant/50 !py-2.5 !rounded-[28px] text-sm pr-16"
+            className="!bg-[var(--bansify-surface-container)] !border-[var(--bansify-outline-variant)]/50 !py-2.5 !rounded-[28px] text-sm pr-16"
             icon={
-              <svg className="w-4 h-4 text-md-on-surface-variant" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <svg className="w-4 h-4 text-[var(--bansify-on-surface-variant)]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
               </svg>
             }
           />
           {!searchQuery && (
-            <div className="absolute right-4 top-1/2 -translate-y-1/2 hidden lg:flex items-center gap-0.5 pointer-events-none select-none text-[9px] font-semibold text-md-on-surface-variant bg-md-surface-container-high px-1.5 py-0.5 rounded-md border border-md-outline-variant/30">
+            <div className="absolute right-4 top-1/2 -translate-y-1/2 hidden lg:flex items-center gap-0.5 pointer-events-none select-none text-[9px] font-semibold text-[var(--bansify-on-surface-variant)] bg-[var(--bansify-surface-container-high)] px-1.5 py-0.5 rounded-md border border-[var(--bansify-outline-variant)]/30">
               <span>Ctrl</span>
               <span>K</span>
             </div>
@@ -264,7 +264,7 @@ export function Header({
                 onSearchChange("");
                 searchRef.current?.focus();
               }}
-              className="absolute right-4 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-md-surface-container-highest hover:bg-md-outline-variant text-md-on-surface-variant flex items-center justify-center active:scale-90 transition-all cursor-pointer"
+              className="absolute right-4 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-[var(--bansify-surface-container-highest)] hover:bg-[var(--bansify-outline-variant)] text-[var(--bansify-on-surface-variant)] flex items-center justify-center active:scale-90 transition-all cursor-pointer"
               title="Clear Search"
             >
               ✕
@@ -279,7 +279,7 @@ export function Header({
                 if (onOpenSettingsModal) onOpenSettingsModal();
                 else setShowSettingsMenu(!showSettingsMenu);
               }}
-              className="w-9 h-9 sm:w-10 sm:h-10 rounded-full hover:bg-md-surface-container-high text-md-on-surface-variant flex items-center justify-center transition-all cursor-pointer active:scale-95"
+              className="w-9 h-9 sm:w-10 sm:h-10 rounded-full hover:bg-[var(--bansify-surface-container-high)] text-[var(--bansify-on-surface-variant)] flex items-center justify-center transition-all cursor-pointer active:scale-95"
               title="Settings & Profile"
             >
               <svg className="w-4 h-4 sm:w-5 sm:h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -289,24 +289,24 @@ export function Header({
             </button>
 
             {showSettingsMenu && (
-              <div className="absolute right-0 top-12 z-50 bg-md-surface-container rounded-[16px] p-4 w-72 max-w-[calc(100vw-1.5rem)] animate-scale-in border border-md-outline-variant/20 space-y-3.5 select-none" style={{ boxShadow: "var(--md-elevation-2)" }}>
-                <div className="flex items-center justify-between border-b border-md-outline-variant/20 pb-2">
-                  <h3 className="text-xs font-bold text-md-on-surface uppercase tracking-wider">Drive Settings</h3>
-                  <span className="text-[10px] font-bold bg-md-primary-container text-md-on-primary-container px-2 py-0.5 rounded-full">
+              <div className="absolute right-0 top-12 z-50 bg-[var(--bansify-surface-container)] rounded-[16px] p-4 w-72 max-w-[calc(100vw-1.5rem)] animate-scale-in border border-[var(--bansify-outline-variant)]/20 space-y-3.5 select-none" style={{ boxShadow: "var(--bansify-elevation-2)" }}>
+                <div className="flex items-center justify-between border-b border-[var(--bansify-outline-variant)]/20 pb-2">
+                  <h3 className="text-xs font-bold text-[var(--bansify-on-surface)] uppercase tracking-wider">Drive Settings</h3>
+                  <span className="text-[10px] font-bold bg-[var(--bansify-primary-container)] text-[var(--bansify-on-primary-container)] px-2 py-0.5 rounded-full">
                     v{APP_VERSION}
                   </span>
                 </div>
 
                 <div className="flex items-center justify-between gap-3">
                   <div>
-                    <p className="text-xs font-bold text-md-on-surface leading-tight">File Sharing</p>
-                    <p className="text-[10px] text-md-on-surface-variant font-medium mt-0.5">Auto-invite @{BOT_USERNAME}</p>
+                    <p className="text-xs font-bold text-[var(--bansify-on-surface)] leading-tight">File Sharing</p>
+                    <p className="text-[10px] text-[var(--bansify-on-surface-variant)] font-medium mt-0.5">Auto-invite @{BOT_USERNAME}</p>
                   </div>
                   {onToggleFileSharing && (
                     <button
                       onClick={onToggleFileSharing}
                       className={`w-[52px] h-[32px] rounded-full transition-colors relative cursor-pointer shrink-0 border-2 ${
-                        fileSharingEnabled ? "bg-md-primary border-md-primary" : "bg-md-surface-container-highest border-md-outline"
+                        fileSharingEnabled ? "bg-[var(--bansify-primary)] border-[var(--bansify-primary)]" : "bg-[var(--bansify-surface-container-highest)] border-[var(--bansify-outline)]"
                       }`}
                     >
                       <div
@@ -325,10 +325,10 @@ export function Header({
                       setShowSettingsMenu(false);
                     }}
                     disabled={joiningChannel}
-                    className="w-full flex items-center justify-between gap-2 p-3 rounded-xl text-xs font-semibold border border-md-primary/20 bg-md-primary-container/30 hover:bg-md-primary-container/50 text-md-primary transition-all cursor-pointer"
+                    className="w-full flex items-center justify-between gap-2 p-3 rounded-xl text-xs font-semibold border border-[var(--bansify-primary)]/20 bg-[var(--bansify-primary-container)]/30 hover:bg-[var(--bansify-primary-container)]/50 text-[var(--bansify-primary)] transition-all cursor-pointer"
                   >
                     <span>{joiningChannel ? "Joining..." : "Join Updates"}</span>
-                    <span className="text-[9.5px] font-mono text-md-primary bg-md-primary-container px-1.5 py-0.5 rounded-md">
+                    <span className="text-[9.5px] font-mono text-[var(--bansify-primary)] bg-[var(--bansify-primary-container)] px-1.5 py-0.5 rounded-md">
                       @bansifytech
                     </span>
                   </button>
@@ -340,10 +340,10 @@ export function Header({
                       void onClearCache();
                       setShowSettingsMenu(false);
                     }}
-                    className="w-full flex items-center justify-between gap-2 p-3 rounded-xl text-xs font-semibold border border-md-error/20 bg-md-error-container/30 hover:bg-md-error-container/50 text-md-error transition-all cursor-pointer"
+                    className="w-full flex items-center justify-between gap-2 p-3 rounded-xl text-xs font-semibold border border-[var(--bansify-error)]/20 bg-[var(--bansify-error-container)]/30 hover:bg-[var(--bansify-error-container)]/50 text-[var(--bansify-error)] transition-all cursor-pointer"
                   >
                     <span>Clear Cache</span>
-                    <span className="text-[9.5px] font-medium text-md-error bg-md-error-container px-1.5 py-0.5 rounded-md">
+                    <span className="text-[9.5px] font-medium text-[var(--bansify-error)] bg-[var(--bansify-error-container)] px-1.5 py-0.5 rounded-md">
                       Logout All
                     </span>
                   </button>
@@ -355,14 +355,14 @@ export function Header({
           <div className="relative" ref={themeMenuRef}>
             <button
               onClick={() => setShowThemeMenu(!showThemeMenu)}
-              className="w-9 h-9 sm:w-10 sm:h-10 rounded-full hover:bg-md-surface-container-high text-md-on-surface-variant flex items-center justify-center transition-all cursor-pointer active:scale-95"
+              className="w-9 h-9 sm:w-10 sm:h-10 rounded-full hover:bg-[var(--bansify-surface-container-high)] text-[var(--bansify-on-surface-variant)] flex items-center justify-center transition-all cursor-pointer active:scale-95"
               title="Switch Theme"
             >
               {theme === "light" ? "☀" : theme === "dark" ? "☾" : "◐"}
             </button>
 
             {showThemeMenu && (
-              <div className="absolute right-0 top-12 z-50 bg-md-surface-container rounded-[12px] p-1.5 w-[140px] animate-scale-in border border-md-outline-variant/20 flex flex-col gap-0.5 select-none" style={{ boxShadow: "var(--md-elevation-2)" }}>
+              <div className="absolute right-0 top-12 z-50 bg-[var(--bansify-surface-container)] rounded-[12px] p-1.5 w-[140px] animate-scale-in border border-[var(--bansify-outline-variant)]/20 flex flex-col gap-0.5 select-none" style={{ boxShadow: "var(--bansify-elevation-2)" }}>
                 {(["light", "dark", "system"] as const).map((t) => (
                   <button
                     key={t}
@@ -371,7 +371,7 @@ export function Header({
                       setShowThemeMenu(false);
                     }}
                     className={`flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-xs font-medium capitalize transition-all cursor-pointer min-h-[40px] ${
-                      theme === t ? "bg-[#0494f4] text-white font-semibold shadow-xs" : "text-md-on-surface hover:bg-md-surface-container-high"
+                      theme === t ? "bg-[var(--bansify-primary)] text-white font-semibold shadow-xs" : "text-[var(--bansify-on-surface)] hover:bg-[var(--bansify-surface-container-high)]"
                     }`}
                   >
                     {t}
@@ -389,14 +389,14 @@ export function Header({
                 e.preventDefault();
                 setShowDropdown(!showDropdown);
               }}
-              className="flex items-center gap-1.5 p-0.5 sm:p-1 rounded-full hover:bg-md-surface-container-high transition-all cursor-pointer"
+              className="flex items-center gap-1.5 p-0.5 sm:p-1 rounded-full hover:bg-[var(--bansify-surface-container-high)] transition-all cursor-pointer"
               title={`${displayName}${emailOrUsername ? ` (${emailOrUsername})` : ""}`}
             >
               {avatarUrl ? (
                 <img
                   src={avatarUrl}
                   alt={displayName}
-                  className="w-7 h-7 sm:w-8 sm:h-8 rounded-full object-cover ring-2 ring-md-primary/20"
+                  className="w-7 h-7 sm:w-8 sm:h-8 rounded-full object-cover ring-2 ring-[var(--bansify-primary)]/20"
                 />
               ) : (
                 <div
@@ -409,17 +409,17 @@ export function Header({
             </button>
 
             {showDropdown && (
-              <div className="absolute right-0 top-12 z-50 bg-md-surface-container rounded-[16px] p-3 w-64 max-w-[calc(100vw-1.5rem)] animate-scale-in border border-md-outline-variant/20 space-y-3 select-none" style={{ boxShadow: "var(--md-elevation-2)" }}>
-                <div className="px-2 py-1 border-b border-md-outline-variant/20 pb-2">
-                  <p className="text-xs font-bold text-md-on-surface truncate">{displayName}</p>
-                  <p className="text-[10px] text-md-on-surface-variant font-medium truncate mt-0.5">{emailOrUsername}</p>
+              <div className="absolute right-0 top-12 z-50 bg-[var(--bansify-surface-container)] rounded-[16px] p-3 w-64 max-w-[calc(100vw-1.5rem)] animate-scale-in border border-[var(--bansify-outline-variant)]/20 space-y-3 select-none" style={{ boxShadow: "var(--bansify-elevation-2)" }}>
+                <div className="px-2 py-1 border-b border-[var(--bansify-outline-variant)]/20 pb-2">
+                  <p className="text-xs font-bold text-[var(--bansify-on-surface)] truncate">{displayName}</p>
+                  <p className="text-[10px] text-[var(--bansify-on-surface-variant)] font-medium truncate mt-0.5">{emailOrUsername}</p>
                 </div>
                 <button
                   onClick={() => {
                     setShowDropdown(false);
                     onAddAccount();
                   }}
-                  className="w-full py-2.5 px-3 rounded-xl bg-md-surface-container-high text-md-on-surface text-xs font-semibold hover:bg-md-surface-container-highest transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                  className="w-full py-2.5 px-3 rounded-xl bg-[var(--bansify-surface-container-high)] text-[var(--bansify-on-surface)] text-xs font-semibold hover:bg-[var(--bansify-surface-container-highest)] transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   + Add Account
                 </button>
@@ -428,7 +428,7 @@ export function Header({
                     setShowDropdown(false);
                     onLogout();
                   }}
-                  className="w-full py-2.5 px-3 rounded-xl bg-md-error-container text-md-on-error-container text-xs font-bold hover:brightness-95 transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                  className="w-full py-2.5 px-3 rounded-xl bg-[var(--bansify-error-container)] text-[var(--bansify-on-error-container)] text-xs font-bold hover:brightness-95 transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   Logout
                 </button>

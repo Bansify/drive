@@ -26,10 +26,15 @@ dist-ssr
 # Cloudflare Worker deployment file with credentials
 worker.js
 
-# Locks and Zip archives
+# Locks and Zip archives (worker lockfile is committed for Workers Builds)
 bun.lock
 bun.lockb
 package-lock.json
+!worker/package-lock.json
 *.zip
+
+# TypeScript incremental build artifacts
+.tmp/
+*.tsbuildinfo
 
 

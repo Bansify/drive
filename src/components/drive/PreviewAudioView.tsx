@@ -58,7 +58,7 @@ export const AudioPreviewView: React.FC<AudioPreviewViewProps> = ({
     <div className="bg-[#111115] border border-white/[0.06] rounded-3xl p-6 sm:p-8 space-y-6 shadow-2xl">
       {isDsd && dsdLoading ? (
         <div className="flex flex-col items-center justify-center py-12 gap-3 text-center">
-          <div className="w-6 h-6 border-2 border-brand-400 border-t-transparent rounded-full animate-spin" />
+          <div className="w-6 h-6 border-2 border-[var(--bansify-inverse-primary)] border-t-transparent rounded-full animate-spin" />
           <span className="text-white/40 text-xs font-semibold">Decoding high-resolution DSD stream...</span>
         </div>
       ) : isDsd && dsdError ? (
@@ -107,7 +107,7 @@ export const AudioPreviewView: React.FC<AudioPreviewViewProps> = ({
       <div className="space-y-2">
         <div className="relative h-6 flex items-center">
           <div className="absolute left-0 right-0 h-1 rounded-full bg-white/[0.08]" />
-          <div className="absolute left-0 h-1 rounded-full bg-brand-400 transition-all duration-100" style={{ width: `${audioDuration > 0 ? (audioTime / audioDuration) * 100 : 0}%` }} />
+          <div className="absolute left-0 h-1 rounded-full bg-[var(--bansify-inverse-primary)] transition-all duration-100" style={{ width: `${audioDuration > 0 ? (audioTime / audioDuration) * 100 : 0}%` }} />
           <input
             type="range"
             min={0}
@@ -139,7 +139,7 @@ export const AudioPreviewView: React.FC<AudioPreviewViewProps> = ({
 
         <button
           onClick={toggleAudioPlay}
-          className="w-14 h-14 rounded-full bg-brand-500 hover:bg-brand-400 text-white flex items-center justify-center shadow-lg shadow-brand-500/25 transition-all hover:scale-105 active:scale-95 cursor-pointer"
+          className="w-14 h-14 rounded-full bg-[var(--bansify-primary-container)] hover:bg-[var(--bansify-inverse-primary)] text-white flex items-center justify-center shadow-lg shadow-[var(--bansify-primary-container)]/25 transition-all hover:scale-105 active:scale-95 cursor-pointer"
         >
           {audioPlaying ? "❚❚" : "▶"}
         </button>

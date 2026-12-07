@@ -105,7 +105,7 @@ async function verifyDriveGroup(
 
 /**
  * Scan the user's dialogs looking for an existing drive group.
- * Recognizes both `#BansifyDrive_v1` and `#TgCloudDrive_v1` signatures.
+ * Recognizes `#BansifyDrive_v1`, `#GothwadDrive_v1` and `#TgCloudDrive_v1` signatures.
  */
 export async function scanForDriveGroup(
   client: TelegramClient

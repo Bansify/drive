@@ -349,15 +349,15 @@ export function PreviewModal({
             </p>
           </div>
           <div className="flex items-center gap-1.5 shrink-0">
-            <button onClick={() => setShowFileInfo(!showFileInfo)} className={`w-9 h-9 rounded-full flex items-center justify-center transition-all duration-200 cursor-pointer ${showFileInfo ? "bg-brand-500/25 text-brand-400" : "bg-white/[0.08] hover:bg-white/[0.15] text-white/60 hover:text-white/90"}`} title="File Info">ⓘ</button>
+            <button onClick={() => setShowFileInfo(!showFileInfo)} className={`w-9 h-9 rounded-full flex items-center justify-center transition-all duration-200 cursor-pointer ${showFileInfo ? "bg-[var(--bansify-primary-container)]/25 text-[var(--bansify-inverse-primary)]" : "bg-white/[0.08] hover:bg-white/[0.15] text-white/60 hover:text-white/90"}`} title="File Info">ⓘ</button>
             {onToggleLike && (
               <button onClick={onToggleLike} className={`w-9 h-9 rounded-full flex items-center justify-center transition-all duration-200 cursor-pointer ${isLiked ? "bg-yellow-500/25 text-yellow-400" : "bg-white/[0.08] hover:bg-white/[0.15] text-white/60 hover:text-white/90"}`} title="Favourite">★</button>
             )}
             {onOpenMoveCopy && (
-              <button onClick={onOpenMoveCopy} className="w-9 h-9 rounded-full bg-white/[0.08] hover:bg-brand-500/25 text-white/60 hover:text-brand-400 flex items-center justify-center transition-all duration-200 cursor-pointer" title="Move or Copy File">⇄</button>
+              <button onClick={onOpenMoveCopy} className="w-9 h-9 rounded-full bg-white/[0.08] hover:bg-[var(--bansify-primary-container)]/25 text-white/60 hover:text-[var(--bansify-inverse-primary)] flex items-center justify-center transition-all duration-200 cursor-pointer" title="Move or Copy File">⇄</button>
             )}
             {onDownload && (
-              <button onClick={() => void onDownload()} className="w-9 h-9 rounded-full bg-white/[0.08] hover:bg-brand-500/25 text-white/60 hover:text-brand-400 flex items-center justify-center transition-all duration-200 cursor-pointer" title="Download">↓</button>
+              <button onClick={() => void onDownload()} className="w-9 h-9 rounded-full bg-white/[0.08] hover:bg-[var(--bansify-primary-container)]/25 text-white/60 hover:text-[var(--bansify-inverse-primary)] flex items-center justify-center transition-all duration-200 cursor-pointer" title="Download">↓</button>
             )}
             <button onClick={handleClose} className="w-9 h-9 rounded-full bg-white/[0.08] hover:bg-red-500/25 text-white/60 hover:text-red-400 flex items-center justify-center transition-all duration-200 cursor-pointer" title="Close">✕</button>
           </div>
@@ -386,7 +386,7 @@ export function PreviewModal({
                     <p className="text-white font-semibold text-base">Preview unavailable</p>
                     <p className="text-sm text-white/40 leading-relaxed">{error}</p>
                     {onDownload && (
-                      <button onClick={() => void onDownload()} className="inline-flex items-center justify-center gap-2 rounded-xl bg-brand-500 px-5 py-2.5 text-sm font-semibold text-white hover:bg-brand-600 transition-colors active:scale-95">
+                      <button onClick={() => void onDownload()} className="inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--bansify-primary-container)] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[var(--bansify-primary)] transition-colors active:scale-95">
                         Download Instead
                       </button>
                     )}

@@ -257,7 +257,7 @@ export async function handlePutVault(
 
   const body = await readJsonBody(request);
   const expectedUserId = String(
-    request.headers.get('X-Bansify-Expect-User') || body.expectedUserId || '',
+    request.headers.get('X-Bansify-Expect-User') || request.headers.get('X-Gothwad-Expect-User') || body.expectedUserId || '',
   ).trim();
   if (expectedUserId && expectedUserId !== session.user.id) {
     return errorResponse(
@@ -430,6 +430,7 @@ export async function handleDeleteVault(
   const body = await readJsonBody(request);
   const expectedUserId = String(
     request.headers.get('X-Bansify-Expect-User') ||
+      request.headers.get('X-Gothwad-Expect-User') ||
       url.searchParams.get('expectedUserId') ||
       body.expectedUserId ||
       '',

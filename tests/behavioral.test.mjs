@@ -409,9 +409,9 @@ describe("Gothwad Drive Behavioral & Resilience Regression Suite", async () => {
 
   test("5. Strict Multi-Account Isolation (IndexedDB Scope, Legacy Session Ownership & 409 account_mismatch)", async () => {
     // 5a. IndexedDB topic key isolation between Gothwad Account A and Account B
-    dbMod.setActiveStorageScope({ gothwadUserId: "usr_A", tgUserId: "tg_1", chatId: "-100111" });
+    dbMod.setActiveStorageScope({ bansifyUserId: "usr_A", tgUserId: "tg_1", chatId: "-100111" });
     const keyA = dbMod.buildScopedTopicKey(11);
-    dbMod.setActiveStorageScope({ gothwadUserId: "usr_B", tgUserId: "tg_2", chatId: "-100222" });
+    dbMod.setActiveStorageScope({ bansifyUserId: "usr_B", tgUserId: "tg_2", chatId: "-100222" });
     const keyB = dbMod.buildScopedTopicKey(11);
     assert.notEqual(keyA, keyB);
     assert.equal(keyA, "usr_A:tg_1:-100111:11");
@@ -441,7 +441,7 @@ describe("Gothwad Drive Behavioral & Resilience Regression Suite", async () => {
           Origin: "https://drive.bansify.com",
           Cookie: "gt_access=tok",
           "Content-Type": "application/json",
-          "X-Gothwad-Expect-User": "usr_A",
+          "X-Bansify-Expect-User": "usr_A",
         },
         body: JSON.stringify({ session: "1BVtsO_account_A_session_must_not_land_in_B" }),
       }),

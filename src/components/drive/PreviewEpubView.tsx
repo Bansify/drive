@@ -62,7 +62,7 @@ export const EpubPreviewView: React.FC<EpubPreviewViewProps> = ({
     <div className="w-full h-full max-w-4xl mx-auto p-2 sm:p-4 flex flex-col relative animate-fade-in select-none">
       {loadingEpub && (
         <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/80 z-20 gap-3 rounded-2xl">
-          <div className="w-6 h-6 border-2 border-brand-400 border-t-transparent rounded-full animate-spin" />
+          <div className="w-6 h-6 border-2 border-[var(--bansify-inverse-primary)] border-t-transparent rounded-full animate-spin" />
           <span className="text-white/50 text-xs font-semibold tracking-wider">PREPARING PAGES...</span>
         </div>
       )}
@@ -124,7 +124,7 @@ export const EpubPreviewView: React.FC<EpubPreviewViewProps> = ({
                     onClick={() => setEpubTheme(t)}
                     className={`w-5 h-5 rounded-full border transition-all relative cursor-pointer active:scale-90 ${
                       epubTheme === t
-                        ? "ring-1.5 ring-brand-400 border-transparent scale-110"
+                        ? "ring-1.5 ring-[var(--bansify-inverse-primary)] border-transparent scale-110"
                         : "border-black/10 dark:border-white/10 hover:scale-105"
                     }`}
                     style={{
