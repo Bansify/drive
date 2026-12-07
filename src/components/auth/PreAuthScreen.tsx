@@ -16,6 +16,7 @@ interface PreAuthScreenProps {
   startupState: StartupState;
   ssoUser: GothwadSsoUser | null;
   ssoAccounts: GothwadAccountItem[];
+  ssoActiveId?: string | null;
   authuser: number;
   userProfile: UserProfile | null;
   accounts: SavedAccount[];
@@ -48,7 +49,7 @@ interface PreAuthScreenProps {
  */
 export function PreAuthScreen(props: PreAuthScreenProps) {
   const {
-    showStatusInsteadOfWizard, startupState, ssoUser, ssoAccounts, authuser,
+    showStatusInsteadOfWizard, startupState, ssoUser, ssoAccounts, ssoActiveId = null, authuser,
     userProfile, accounts, activeAccountId, authState, theme, setTheme,
     onLogout, onClearCache, switchAccount, removeAccount, beginAddAccount,
     retryStartup, importLegacySessionToVault, exportLegacySessionBackup,
@@ -67,7 +68,7 @@ export function PreAuthScreen(props: PreAuthScreenProps) {
             activeAccountId={activeAccountId} onSwitchAccount={switchAccount}
             onRemoveAccount={removeAccount} onAddAccount={beginAddAccount}
             theme={theme} setTheme={setTheme} onClearCache={onClearCache}
-            ssoUser={ssoUser} ssoAccounts={ssoAccounts} ssoActiveId={ssoUser.id} authuser={authuser}
+            ssoUser={ssoUser} ssoAccounts={ssoAccounts} ssoActiveId={ssoActiveId} authuser={authuser}
             onSwitchSsoAccount={onSwitchSsoAccount} onSignOutSsoSlot={onSignOutSsoSlot}
             onSignOutAllSso={onSignOutAllSso} onUnlinkVault={onUnlinkVault}
           />

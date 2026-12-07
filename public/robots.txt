@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://drive.bansify.com/sitemap.xml

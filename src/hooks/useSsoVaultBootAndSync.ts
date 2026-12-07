@@ -49,6 +49,7 @@ export function useSsoVaultBootAndSync(params: {
   setAuthuser: (slot: number) => void;
   setSsoUser: (user: GothwadSsoUser | null) => void;
   setSsoAccounts: (accts: GothwadAccountItem[]) => void;
+  setSsoActiveId: (id: string | null) => void;
   setBooting: (booting: boolean) => void;
   hydrateCachedDrive: (cfg?: DriveConfig | null, topics?: TopicFolder[]) => void;
   tryAutoConnect: (
@@ -60,7 +61,7 @@ export function useSsoVaultBootAndSync(params: {
 }) {
   const {
     connected, ssoUser, userProfile, driveConfig, topics, filesCount, storageUsedBytes,
-    authuser, setAuthuser, setSsoUser, setSsoAccounts, setBooting,
+    authuser, setAuthuser, setSsoUser, setSsoAccounts, setSsoActiveId, setBooting,
     hydrateCachedDrive, tryAutoConnect, connectWithSessionString, getActiveSessionString,
   } = params;
 
@@ -100,6 +101,7 @@ export function useSsoVaultBootAndSync(params: {
       if (bootRes.phase === "anonymous") {
         setSsoUser(null);
         setSsoAccounts([]);
+        setSsoActiveId(null);
         setStartupState({
           phase: "confirmed_anonymous",
           errorKind: "none",
@@ -114,6 +116,7 @@ export function useSsoVaultBootAndSync(params: {
       }
 
       if (bootRes.phase === "identity_error" || !bootRes.user) {
+        setSsoActiveId(null);
         setStartupState({
           phase: "identity_error",
           errorKind: bootRes.errorKind,
@@ -132,6 +135,7 @@ export function useSsoVaultBootAndSync(params: {
       const verifiedUser = bootRes.user;
       setSsoUser(verifiedUser);
       setSsoAccounts(bootRes.accounts);
+      setSsoActiveId(bootRes.activeId ?? null);
       if (bootRes.authuser !== authuser) {
         setAuthuser(bootRes.authuser);
       }
@@ -278,6 +282,7 @@ export function useSsoVaultBootAndSync(params: {
     setBooting,
     setSsoAccounts,
     setSsoUser,
+    setSsoActiveId,
   ]);
 
   const performVaultSave = useCallback(async (): Promise<boolean> => {

@@ -107,7 +107,7 @@ export function AuthWizard({
                 ? "Two-Step Verification (2FA) is enabled. Enter your cloud password."
                 : ssoUser
                   ? "One-time Cloud Vault activation: link your Telegram MTProto engine to your Bansify Account."
-                  : "Infinite, serverless cloud storage powered by Telegram MTProto and Bansify SSO."}
+                  : "Encrypted cloud storage powered by your Telegram account, signed in with your Bansify Account."}
           </p>
 
           {ssoUser ? (

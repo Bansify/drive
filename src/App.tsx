@@ -56,6 +56,7 @@ export default function App() {
   const [authuser, setAuthuser] = useState<number>(() => getCurrentAuthuser());
   const [ssoUser, setSsoUser] = useState<GothwadSsoUser | null>(null);
   const [ssoAccounts, setSsoAccounts] = useState<GothwadAccountItem[]>([]);
+  const [ssoActiveId, setSsoActiveId] = useState<string | null>(null);
 
   const [previewFile, setPreviewFile] = useState<DriveFile | null>(null);
   const [previewMoveCopyFile, setPreviewMoveCopyFile] = useState<DriveFile | null>(null);
@@ -143,7 +144,7 @@ export default function App() {
   } = useSsoVaultBootAndSync({
     connected, ssoUser, userProfile, driveConfig, topics,
     filesCount: allFilesList.length, storageUsedBytes: totalBytesUsed,
-    authuser, setAuthuser, setSsoUser, setSsoAccounts, setBooting,
+    authuser, setAuthuser, setSsoUser, setSsoAccounts, setSsoActiveId, setBooting,
     hydrateCachedDrive, tryAutoConnect, connectWithSessionString, getActiveSessionString,
   });
 
@@ -334,6 +335,7 @@ export default function App() {
     resetLocalWorkspace();
     setSsoUser(null);
     setSsoAccounts([]);
+    setSsoActiveId(null);
     retryStartup();
   }, [disconnectSessionForSwitch, resetLocalWorkspace, retryStartup]);
 
@@ -352,7 +354,7 @@ export default function App() {
     return (
       <PreAuthScreen
         showStatusInsteadOfWizard={showStatusInsteadOfWizard}
-        startupState={startupState} ssoUser={ssoUser} ssoAccounts={ssoAccounts} authuser={authuser}
+        startupState={startupState} ssoUser={ssoUser} ssoAccounts={ssoAccounts} ssoActiveId={ssoActiveId} authuser={authuser}
         userProfile={userProfile} accounts={accounts} activeAccountId={activeAccountId} authState={authState}
         theme={theme} setTheme={setTheme}
         onLogout={handleLogout} onClearCache={handleClearCache}
@@ -443,6 +445,9 @@ export default function App() {
           fileSharingEnabled={fileSharingEnabled} onToggleFileSharing={handleToggleFileSharing}
           onOpenReceiveShare={(hash?: string) => { setReceiveShareHash(hash || ""); setReceiveShareOpen(true); }}
           ssoUser={ssoUser}
+          ssoAccounts={ssoAccounts} ssoActiveId={ssoActiveId} authuser={authuser}
+          onSwitchSsoAccount={handleSwitchSsoAccount} onSignOutSsoSlot={handleSignOutSsoSlot}
+          onSignOutAllSso={handleSignOutAllSso} onUnlinkVault={handleUnlinkVault}
         />
         </DriveShell>
         <AppModals

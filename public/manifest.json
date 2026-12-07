@@ -1,7 +1,7 @@
 {
-  "name": "Bansify Drive — Infinite Cloud Storage",
+  "name": "Bansify Drive",
   "short_name": "Bansify Drive",
-  "description": "Infinite, serverless cloud storage powered by Telegram's MTProto protocol. No backend, runs entirely in your browser.",
+  "description": "Encrypted cloud storage powered by your Telegram account, signed in with your Bansify Account.",
   "id": "/",
   "start_url": "/",
   "scope": "/",
@@ -10,11 +10,12 @@
   "background_color": "#121318",
   "theme_color": "#121318",
   "lang": "en",
+  "dir": "ltr",
   "categories": ["productivity", "utilities", "storage"],
   "icons": [
     { "src": "/favicon.ico", "type": "image/x-icon", "sizes": "16x16 32x32" },
-    { "src": "/icon-192.png", "type": "image/png", "sizes": "192x192" },
-    { "src": "/icon-512.png", "type": "image/png", "sizes": "512x512" },
+    { "src": "/icon-192.png", "type": "image/png", "sizes": "192x192", "purpose": "any" },
+    { "src": "/icon-512.png", "type": "image/png", "sizes": "512x512", "purpose": "any" },
     { "src": "/icon-192-maskable.png", "type": "image/png", "sizes": "192x192", "purpose": "maskable" },
     { "src": "/icon-512-maskable.png", "type": "image/png", "sizes": "512x512", "purpose": "maskable" }
   ]
