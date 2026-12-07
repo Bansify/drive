@@ -95,10 +95,10 @@ export function FloatingTransferWidget({
         /* Collapsed Floating Badge */
         <div
           onClick={() => setIsExpanded(true)}
-          className="flex items-center gap-2.5 sm:gap-3 px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-full border border-md-outline-variant/60 shadow-2xl backdrop-blur-xl bg-md-surface-container-lowest/95 dark:bg-md-surface-container-high/95 text-md-on-surface hover:border-md-primary transition-all group"
+          className="flex items-center gap-2.5 sm:gap-3 px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-full border border-[var(--bansify-outline-variant)]/60 shadow-2xl backdrop-blur-xl bg-[var(--bansify-surface-container-lowest)]/95 dark:bg-[var(--bansify-surface-container-high)]/95 text-[var(--bansify-on-surface)] hover:border-[var(--bansify-primary)] transition-all group"
         >
           {/* Animated Transfer Indicator */}
-          <div className="relative flex items-center justify-center w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-md-primary-container text-md-on-primary-container shrink-0">
+          <div className="relative flex items-center justify-center w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-[var(--bansify-primary-container)] text-[var(--bansify-on-primary-container)] shrink-0">
             <svg
               className="w-3.5 h-3.5 sm:w-4 sm:h-4 animate-spin"
               fill="none"
@@ -113,17 +113,17 @@ export function FloatingTransferWidget({
               />
             </svg>
             <span className="absolute -top-1 -right-1 flex h-2.5 w-2.5">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-md-primary opacity-75"></span>
-              <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-md-primary"></span>
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[var(--bansify-primary)] opacity-75"></span>
+              <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-[var(--bansify-primary)]"></span>
             </span>
           </div>
 
           <div className="flex flex-col">
-            <span className="text-xs font-bold text-md-on-surface leading-tight whitespace-nowrap">
+            <span className="text-xs font-bold text-[var(--bansify-on-surface)] leading-tight whitespace-nowrap">
               {transferCount} Active {transferCount === 1 ? "Transfer" : "Transfers"}
             </span>
             {totalSpeed > 0 && (
-              <span className="text-[10px] font-semibold text-md-primary font-mono">
+              <span className="text-[10px] font-semibold text-[var(--bansify-primary)] font-mono">
                 {formatBytes(totalSpeed)}/s
               </span>
             )}
@@ -134,7 +134,7 @@ export function FloatingTransferWidget({
               e.stopPropagation();
               setIsExpanded(true);
             }}
-            className="p-1 text-md-on-surface-variant hover:text-md-on-surface hover:bg-md-surface-container-highest rounded-full transition-all cursor-pointer"
+            className="p-1 text-[var(--bansify-on-surface-variant)] hover:text-[var(--bansify-on-surface)] hover:bg-[var(--bansify-surface-container-highest)] rounded-full transition-all cursor-pointer"
             title="Expand Details"
           >
             <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -144,12 +144,12 @@ export function FloatingTransferWidget({
         </div>
       ) : (
         /* Expanded Floating Progress Card */
-        <div className="w-[calc(100vw-24px)] max-w-[360px] rounded-3xl border border-md-outline-variant/60 shadow-2xl backdrop-blur-2xl bg-md-surface-container-lowest/95 dark:bg-md-surface-container-high/95 text-md-on-surface p-4 space-y-3">
+        <div className="w-[calc(100vw-24px)] max-w-[360px] rounded-3xl border border-[var(--bansify-outline-variant)]/60 shadow-2xl backdrop-blur-2xl bg-[var(--bansify-surface-container-lowest)]/95 dark:bg-[var(--bansify-surface-container-high)]/95 text-[var(--bansify-on-surface)] p-4 space-y-3">
           {/* Header Drag Bar */}
-          <div className="flex items-center justify-between border-b border-md-outline-variant/30 pb-2.5">
+          <div className="flex items-center justify-between border-b border-[var(--bansify-outline-variant)]/30 pb-2.5">
             <div className="flex items-center gap-2">
-              <div className="w-2.5 h-2.5 rounded-full bg-md-primary animate-pulse" />
-              <span className="text-xs font-bold text-md-on-surface tracking-wide uppercase">
+              <div className="w-2.5 h-2.5 rounded-full bg-[var(--bansify-primary)] animate-pulse" />
+              <span className="text-xs font-bold text-[var(--bansify-on-surface)] tracking-wide uppercase">
                 Active Transfers ({transferCount})
               </span>
             </div>
@@ -157,7 +157,7 @@ export function FloatingTransferWidget({
             <div className="flex items-center gap-1">
               <button
                 onClick={() => setIsExpanded(false)}
-                className="p-1 text-md-on-surface-variant hover:text-md-on-surface hover:bg-md-surface-container-highest rounded-full transition-all cursor-pointer"
+                className="p-1 text-[var(--bansify-on-surface-variant)] hover:text-[var(--bansify-on-surface)] hover:bg-[var(--bansify-surface-container-highest)] rounded-full transition-all cursor-pointer"
                 title="Collapse"
               >
                 <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
@@ -171,14 +171,14 @@ export function FloatingTransferWidget({
           {activeUploads.map((u) => (
             <div
               key={u.fileId}
-              className="p-3 rounded-2xl bg-md-surface-container-low/70 dark:bg-md-surface-container/70 border border-md-outline-variant/20 space-y-2"
+              className="p-3 rounded-2xl bg-[var(--bansify-surface-container-low)]/70 dark:bg-[var(--bansify-surface-container)]/70 border border-[var(--bansify-outline-variant)]/20 space-y-2"
             >
               <div className="flex items-center justify-between text-xs">
-                <span className="font-bold text-md-on-surface truncate mr-2">
+                <span className="font-bold text-[var(--bansify-on-surface)] truncate mr-2">
                   ⬆️ {u.fileName}
                 </span>
                 <div className="flex items-center gap-2 shrink-0">
-                  <span className="text-[11px] font-mono font-bold text-md-primary">
+                  <span className="text-[11px] font-mono font-bold text-[var(--bansify-primary)]">
                     {u.status === "uploading"
                       ? `${Math.round((u.uploadedBytes / (u.totalBytes || 1)) * 100)}%`
                       : u.status === "finalizing"
@@ -190,7 +190,7 @@ export function FloatingTransferWidget({
                   {(u.status === "uploading" || u.status === "preparing") && onCancelUpload && (
                     <button
                       onClick={() => onCancelUpload(u.fileId)}
-                      className="p-1 text-md-on-surface-variant hover:text-md-error hover:bg-md-surface-container-highest rounded-full transition-all cursor-pointer"
+                      className="p-1 text-[var(--bansify-on-surface-variant)] hover:text-[var(--bansify-error)] hover:bg-[var(--bansify-surface-container-highest)] rounded-full transition-all cursor-pointer"
                       title="Cancel Upload"
                     >
                       <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
@@ -204,7 +204,7 @@ export function FloatingTransferWidget({
                 value={u.totalBytes > 0 ? (u.uploadedBytes / u.totalBytes) * 100 : 0}
                 color={u.status === "error" ? "brand" : "accent"}
               />
-              <div className="flex justify-between text-[10px] text-md-on-surface-variant font-mono font-semibold uppercase">
+              <div className="flex justify-between text-[10px] text-[var(--bansify-on-surface-variant)] font-mono font-semibold uppercase">
                 <span>
                   {formatBytes(u.uploadedBytes)} / {formatBytes(u.totalBytes)}
                 </span>
@@ -215,9 +215,9 @@ export function FloatingTransferWidget({
 
           {/* Active Download */}
           {downloadProgress && (
-            <div className="p-3 rounded-2xl bg-md-surface-container-low/70 dark:bg-md-surface-container/70 border border-md-outline-variant/20 space-y-2">
+            <div className="p-3 rounded-2xl bg-[var(--bansify-surface-container-low)]/70 dark:bg-[var(--bansify-surface-container)]/70 border border-[var(--bansify-outline-variant)]/20 space-y-2">
               <div className="flex items-center justify-between text-xs">
-                <span className="font-bold text-md-on-surface truncate mr-2">
+                <span className="font-bold text-[var(--bansify-on-surface)] truncate mr-2">
                   ⬇️ {downloadProgress.name}
                 </span>
                 <div className="flex items-center gap-2 shrink-0">
@@ -227,7 +227,7 @@ export function FloatingTransferWidget({
                   {onCancelDownload && (
                     <button
                       onClick={onCancelDownload}
-                      className="p-1 text-md-on-surface-variant hover:text-md-error hover:bg-md-surface-container-highest rounded-full transition-all cursor-pointer"
+                      className="p-1 text-[var(--bansify-on-surface-variant)] hover:text-[var(--bansify-error)] hover:bg-[var(--bansify-surface-container-highest)] rounded-full transition-all cursor-pointer"
                       title="Cancel Download"
                     >
                       <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
@@ -238,7 +238,7 @@ export function FloatingTransferWidget({
                 </div>
               </div>
               <ProgressBar value={downloadProgress.progress} color="success" />
-              <div className="flex justify-between text-[10px] text-md-on-surface-variant font-mono font-semibold uppercase">
+              <div className="flex justify-between text-[10px] text-[var(--bansify-on-surface-variant)] font-mono font-semibold uppercase">
                 <span>
                   {formatBytes(downloadProgress.downloadedBytes)} / {formatBytes(downloadProgress.totalBytes)}
                 </span>

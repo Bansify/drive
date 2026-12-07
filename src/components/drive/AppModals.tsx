@@ -169,10 +169,10 @@ export const AppModals: React.FC<AppModalsProps> = ({
 
     <Modal open={showJoinPrompt} onClose={onSkipJoinChannel} title="Join our Update Channel">
       <div className="space-y-4 text-center sm:text-left select-none">
-        <p className="text-sm text-surface-650 dark:text-surface-600 leading-relaxed font-semibold">
+        <p className="text-sm text-[var(--bansify-on-surface)] dark:text-[var(--bansify-on-surface-variant)] leading-relaxed font-semibold">
           Stay informed with the latest features, releases, and service announcements for Bansify Drive.
         </p>
-        <div className="flex items-center justify-center sm:justify-start gap-2 bg-brand-500/10 text-brand-450 dark:text-brand-400 px-3.5 py-2.5 rounded-2xl border border-brand-500/15 font-bold text-xs">
+        <div className="flex items-center justify-center sm:justify-start gap-2 bg-[var(--bansify-primary-container)]/10 text-[var(--bansify-primary)] dark:text-[var(--bansify-inverse-primary)] px-3.5 py-2.5 rounded-2xl border border-[var(--bansify-primary-container)]/15 font-bold text-xs">
           <span>Official Channel:</span>
           <span className="font-mono">@bansifytech</span>
         </div>
@@ -180,14 +180,14 @@ export const AppModals: React.FC<AppModalsProps> = ({
           <button
             onClick={onSkipJoinChannel}
             disabled={joiningChannel}
-            className="px-4.5 py-2.5 rounded-2xl bg-surface-200 dark:bg-surface-300/20 text-surface-700 dark:text-surface-650 text-xs font-bold active:scale-95 transition-all hover:bg-surface-300/50 cursor-pointer"
+            className="px-4.5 py-2.5 rounded-2xl bg-[var(--bansify-surface-container-low)] dark:bg-[var(--bansify-outline-variant)]/20 text-[var(--bansify-on-surface-variant)] dark:text-[var(--bansify-on-surface)] text-xs font-bold active:scale-95 transition-all hover:bg-[var(--bansify-outline-variant)]/50 cursor-pointer"
           >
             No thanks
           </button>
           <button
             onClick={() => void onJoinUpdateChannel()}
             disabled={joiningChannel}
-            className="px-5 py-2.5 rounded-2xl bg-brand-500 hover:bg-brand-650 text-white text-xs font-bold shadow-md shadow-brand-500/10 active:scale-95 transition-all cursor-pointer flex items-center justify-center gap-2"
+            className="px-5 py-2.5 rounded-2xl bg-[var(--bansify-primary-container)] hover:bg-[var(--bansify-primary-container)] text-white text-xs font-bold shadow-md shadow-[var(--bansify-primary-container)]/10 active:scale-95 transition-all cursor-pointer flex items-center justify-center gap-2"
           >
             {joiningChannel ? "Joining..." : "Join"}
           </button>
@@ -197,32 +197,32 @@ export const AppModals: React.FC<AppModalsProps> = ({
 
     {toast.show && (
       <div className="fixed top-6 left-1/2 -translate-x-1/2 z-50 animate-slide-down pointer-events-none select-none max-w-[90vw] md:max-w-md w-full px-4">
-        <div className="glass rounded-2xl p-4 flex items-center gap-3 border border-surface-300/40 dark:border-surface-300/10 shadow-2xl glow-brand">
+        <div className="bg-[var(--bansify-surface-container-high)] rounded-2xl p-4 flex items-center gap-3 border border-[var(--bansify-outline-variant)]/40 shadow-2xl">
           <div
             className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
               toast.type === "success"
                 ? "bg-success/10 text-success"
                 : toast.type === "error"
                   ? "bg-danger/10 text-danger"
-                  : "bg-brand-500/10 text-brand-500"
+                  : "bg-[var(--bansify-primary-container)]/10 text-[var(--bansify-primary-container)]"
             }`}
           >
             {toast.type === "success" ? "✓" : toast.type === "error" ? "✕" : "ⓘ"}
           </div>
-          <p className="text-xs font-bold text-surface-900 leading-tight flex-1">{toast.message}</p>
+          <p className="text-xs font-bold text-[var(--bansify-on-background)] leading-tight flex-1">{toast.message}</p>
         </div>
       </div>
     )}
 
     <Modal open={confirmState.show} onClose={onCloseConfirm} title={confirmState.title}>
       <div className="space-y-4 text-center sm:text-left select-none">
-        <p className="text-sm text-surface-650 dark:text-surface-600 leading-relaxed font-semibold">
+        <p className="text-sm text-[var(--bansify-on-surface)] dark:text-[var(--bansify-on-surface-variant)] leading-relaxed font-semibold">
           {confirmState.message}
         </p>
         <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2.5 pt-2">
           <button
             onClick={onCloseConfirm}
-            className="px-4.5 py-2.5 rounded-2xl bg-surface-200 dark:bg-surface-300/20 text-surface-700 dark:text-surface-650 text-xs font-bold active:scale-95 transition-all hover:bg-surface-300/50 cursor-pointer"
+            className="px-4.5 py-2.5 rounded-2xl bg-[var(--bansify-surface-container-low)] dark:bg-[var(--bansify-outline-variant)]/20 text-[var(--bansify-on-surface-variant)] dark:text-[var(--bansify-on-surface)] text-xs font-bold active:scale-95 transition-all hover:bg-[var(--bansify-outline-variant)]/50 cursor-pointer"
           >
             Cancel
           </button>

@@ -2,13 +2,13 @@ import { useEffect, useState, useCallback, useRef, useMemo, Suspense, lazy } fro
 import { useAuth } from "./hooks/useAuth";
 import { useDrive } from "./hooks/useDrive";
 import { useFiles } from "./hooks/useFiles";
-import { AuthWizard } from "./components/auth/AuthWizard";
-import { StartupStatusView, VaultSyncBanner } from "./components/auth/StartupStatusView";
-import { Header } from "./components/layout/Header";
+import { VaultSyncBanner } from "./components/auth/StartupStatusView";
+import { PreAuthScreen } from "./components/auth/PreAuthScreen";
 import { LoadingScreen } from "./components/layout/LoadingScreen";
 import { handleStreamRequest, normalizeRenamedFileName } from "./lib/downloader";
 import { loadFilePreviewUrl, useSsoVaultBootAndSync } from "./lib/previewSetup";
 import { useTheme } from "./hooks/useTheme";
+import { useJoinUpdateChannel } from "./hooks/useJoinUpdateChannel";
 import type { DriveFile, TopicFolder, GothwadSsoUser, GothwadAccountItem } from "./types";
 import { ensureBotIsAdmin, DEFAULT_WORKER_URL, BOT_USERNAME } from "./lib/bot";
 import {
@@ -16,7 +16,10 @@ import {
   switchSsoAccount, signOutSsoSlot, signOutAllSso, slotUrl,
 } from "./lib/bansifySso";
 
-import { BansifyShell, DRIVE_SECTIONS } from "./ui/BansifyShell";
+import { DriveShell } from "./components/design/DriveShell";
+import { UploadFab } from "./components/design/UploadFab";
+import { useShellUpload } from "./hooks/useShellUpload";
+import { useShellNav } from "./hooks/useShellNav";
 
 const Dashboard = lazy(() => import("./components/drive/Dashboard").then((m) => ({ default: m.Dashboard })));
 
@@ -39,7 +42,7 @@ export default function App() {
   const {
     files, loadingFiles, uploads, downloadProgress, loadFiles, uploadFile,
     downloadFile, downloadFilesBatch, cancelUpload, cancelDownload, deleteFile,
-    renameFile, filterFiles, indexing, indexingProgress, indexAllFolders,
+    renameFile, filterFiles, indexing, indexAllFolders,
     getRecentFiles, getAllFiles, deleteFilesBatch, moveFilesBatch, copyFilesBatch,
     favouriteFiles, loadFavourites, toggleFavourite, resetFiles,
   } = useFiles();
@@ -48,6 +51,7 @@ export default function App() {
   const [manualRelinkOpen, setManualRelinkOpen] = useState(false);
   const [activeFolderId, setActiveFolderId] = useState<number | null>(null);
   const [shellSection, setShellSection] = useState<string>("my-drive");
+  const [navOpen, setNavOpen] = useState(false);
   const [settingsSignal, setSettingsSignal] = useState<number>(0);
   const [authuser, setAuthuser] = useState<number>(() => getCurrentAuthuser());
   const [ssoUser, setSsoUser] = useState<GothwadSsoUser | null>(null);
@@ -120,35 +124,15 @@ export default function App() {
     });
   }, []);
 
-  const [showJoinPrompt, setShowJoinPrompt] = useState(false);
-  const [joiningChannel, setJoiningChannel] = useState(false);
+  const { showJoinPrompt, joiningChannel, handleJoinUpdateChannel, handleSkipJoinChannel } =
+    useJoinUpdateChannel(client, connected, userProfile, triggerToast);
 
-  useEffect(() => {
-    if (!connected || !userProfile?.id) return;
-    if (localStorage.getItem(`tgcd_prompted_join_${userProfile.id}`) === "true") return;
-    const timer = window.setTimeout(() => setShowJoinPrompt(true), 1200);
-    return () => window.clearTimeout(timer);
-  }, [connected, userProfile]);
+  const storageLimitBytes = ssoUser?.storageLimitBytes ?? 15 * 1024 * 1024 * 1024;
+  const { uploadInputRef, triggerUpload, handleUploadInput } = useShellUpload({
+    client, driveConfig, activeFolderId, uploadFile, triggerToast,
+  });
 
-  const handleJoinUpdateChannel = useCallback(async () => {
-    if (!client || !userProfile?.id) return;
-    setJoiningChannel(true);
-    try {
-      await client.joinChat("bansifytech");
-      triggerToast("Successfully joined Bansify Update Channel!", "success");
-    } catch {
-      window.open("https://t.me/bansifytech", "_blank");
-    } finally {
-      localStorage.setItem(`tgcd_prompted_join_${userProfile.id}`, "true");
-      setJoiningChannel(false);
-      setShowJoinPrompt(false);
-    }
-  }, [client, userProfile, triggerToast]);
-
-  const handleSkipJoinChannel = useCallback(() => {
-    if (userProfile?.id) localStorage.setItem(`tgcd_prompted_join_${userProfile.id}`, "true");
-    setShowJoinPrompt(false);
-  }, [userProfile]);
+  const { handleNavSelect, handleNavUnavailable } = useShellNav({ setShellSection, setActiveFolderId, setNavOpen, triggerToast });
 
   const allFilesList = getAllFiles();
   const totalBytesUsed = useMemo(() => allFilesList.reduce((acc, item) => acc + (item.size || 0), 0), [allFilesList]);
@@ -366,49 +350,21 @@ export default function App() {
 
   if (!connected) {
     return (
-      <div className="min-h-screen flex flex-col bg-md-background text-md-on-background">
-        {ssoUser && (
-          <div data-browser-chrome>
-          <Header
-            driveTitle="Bansify Drive" searchQuery="" onSearchChange={() => {}}
-            onLogout={handleLogout} userProfile={userProfile} accounts={accounts}
-            activeAccountId={activeAccountId} onSwitchAccount={switchAccount}
-            onRemoveAccount={removeAccount} onAddAccount={beginAddAccount}
-            theme={theme} setTheme={setTheme} onClearCache={handleClearCache}
-            ssoUser={ssoUser} ssoAccounts={ssoAccounts} ssoActiveId={ssoUser.id} authuser={authuser}
-            onSwitchSsoAccount={handleSwitchSsoAccount} onSignOutSsoSlot={handleSignOutSsoSlot}
-            onSignOutAllSso={handleSignOutAllSso} onUnlinkVault={handleUnlinkVault}
-          />
-          </div>
-        )}
-        {showStatusInsteadOfWizard ? (
-          <StartupStatusView
-            startupState={startupState} ssoUser={ssoUser} authuser={authuser}
-            onRetry={retryStartup} onImportLegacySession={importLegacySessionToVault}
-            onExportLegacySession={exportLegacySessionBackup}
-            onForceResetCorruptVault={() => { forceResetCorruptVaultAndRelink(); setManualRelinkOpen(true); }}
-            onShowManualRelink={() => setManualRelinkOpen(true)}
-          />
-        ) : (
-          <>
-            {startupState.legacySessionAvailable && (
-              <StartupStatusView
-                startupState={startupState} ssoUser={ssoUser} authuser={authuser}
-                onRetry={retryStartup} onImportLegacySession={importLegacySessionToVault}
-                onExportLegacySession={exportLegacySessionBackup}
-                onForceResetCorruptVault={forceResetCorruptVaultAndRelink}
-                onShowManualRelink={() => setManualRelinkOpen(true)}
-              />
-            )}
-            <AuthWizard
-              state={authState}
-              onPhoneSubmit={(phone) => startAuth(phone, authState.apiId, authState.apiHash)}
-              onOtpSubmit={submitOtp} onPasswordSubmit={submitPassword}
-              ssoUser={ssoUser} onSignOutSso={handleSignOutAllSso}
-            />
-          </>
-        )}
-      </div>
+      <PreAuthScreen
+        showStatusInsteadOfWizard={showStatusInsteadOfWizard}
+        startupState={startupState} ssoUser={ssoUser} ssoAccounts={ssoAccounts} authuser={authuser}
+        userProfile={userProfile} accounts={accounts} activeAccountId={activeAccountId} authState={authState}
+        theme={theme} setTheme={setTheme}
+        onLogout={handleLogout} onClearCache={handleClearCache}
+        switchAccount={switchAccount} removeAccount={removeAccount} beginAddAccount={beginAddAccount}
+        retryStartup={retryStartup} importLegacySessionToVault={importLegacySessionToVault}
+        exportLegacySessionBackup={exportLegacySessionBackup}
+        forceResetCorruptVaultAndRelink={forceResetCorruptVaultAndRelink}
+        setManualRelinkOpen={setManualRelinkOpen}
+        startAuth={startAuth} submitOtp={submitOtp} submitPassword={submitPassword}
+        onSwitchSsoAccount={handleSwitchSsoAccount} onSignOutSsoSlot={handleSignOutSsoSlot}
+        onSignOutAllSso={handleSignOutAllSso} onUnlinkVault={handleUnlinkVault}
+      />
     );
   }
 
@@ -420,27 +376,28 @@ export default function App() {
     <>
       <VaultSyncBanner vaultSyncState={vaultSyncState} onRetrySave={retryVaultSave} onExportLegacySession={exportLegacySessionBackup} />
       <Suspense fallback={<LoadingScreen message="Loading Drive Workspace" subtext="Preparing your folders and files..." />}>
-        <BansifyShell
-          sections={DRIVE_SECTIONS}
-          activeSection={shellSection}
-          onSelect={(id) => {
-            setShellSection(id);
-            if (id === "my-drive") setActiveFolderId(null);
-          }}
+        <DriveShell
+          activeNav={shellSection}
+          onNavSelect={handleNavSelect}
+          onNavUnavailable={handleNavUnavailable}
+          onUpload={triggerUpload}
           onOpenSettings={() => setSettingsSignal((n) => n + 1)}
-          isDark={theme === "dark"}
-          onToggleTheme={() => setTheme(theme === "dark" ? "light" : "dark")}
-          userName={ssoUser?.name || userProfile?.firstName || userProfile?.username}
+          open={navOpen}
+          onClose={() => setNavOpen(false)}
+          userName={ssoUser?.name || userProfile?.firstName || userProfile?.username || "You"}
           userEmail={ssoUser?.email}
-          userAvatar={null}
-          onAccount={() => {
-            window.location.href = "https://accounts.bansify.com/account";
-          }}
-          searchPlaceholder="Search Drive"
+          userInitial={(ssoUser?.name || userProfile?.firstName || userProfile?.username || "U").charAt(0).toUpperCase()}
+          usedBytes={totalBytesUsed}
+          limitBytes={storageLimitBytes}
         >
         <Dashboard
           embedded
           settingsSignal={settingsSignal}
+          onOpenNav={() => setNavOpen(true)}
+          shellSection={shellSection}
+          storageUsedBytes={totalBytesUsed}
+          storageLimitBytes={storageLimitBytes}
+          favouriteFiles={favouriteFiles}
           client={client} driveConfig={driveConfig} topics={topics} files={files}
           loadingFiles={loadingFiles} uploads={uploads} downloadProgress={downloadProgress}
           onFolderClick={setActiveFolderId} onBackToRoot={() => setActiveFolderId(null)}
@@ -477,7 +434,6 @@ export default function App() {
           onRemoveAccount={removeAccount} activeFolderId={activeFolderId}
           filterTopics={filterTopics} filterFiles={filterFiles} onPreview={handlePreview}
           allFiles={allFilesList} recentFiles={getRecentFiles(6)}
-          indexing={indexing} indexingProgress={indexingProgress}
           onDeleteFilesBatch={(filesToDel) => deleteFilesBatch(client!, driveConfig!, filesToDel)}
           theme={theme} setTheme={setTheme}
           onJoinUpdateChannel={handleJoinUpdateChannel} joiningChannel={joiningChannel}
@@ -486,12 +442,9 @@ export default function App() {
           onShare={(file) => setSharingFile(file)}
           fileSharingEnabled={fileSharingEnabled} onToggleFileSharing={handleToggleFileSharing}
           onOpenReceiveShare={(hash?: string) => { setReceiveShareHash(hash || ""); setReceiveShareOpen(true); }}
-          ssoUser={ssoUser} ssoAccounts={ssoAccounts} ssoActiveId={ssoUser?.id || null} authuser={authuser}
-          onSwitchSsoAccount={handleSwitchSsoAccount}
-          onSignOutSsoSlot={handleSignOutSsoSlot} onSignOutAllSso={handleSignOutAllSso}
-          onUnlinkVault={handleUnlinkVault}
+          ssoUser={ssoUser}
         />
-        </BansifyShell>
+        </DriveShell>
         <AppModals
           client={client} driveConfig={driveConfig} topics={topics}
           activeFolderId={activeFolderId} authuser={authuser}
@@ -519,6 +472,8 @@ export default function App() {
           toast={toast} confirmState={confirmState}
           onCloseConfirm={() => setConfirmState((prev) => ({ ...prev, show: false }))}
         />
+        <UploadFab onUpload={triggerUpload} />
+        <input ref={uploadInputRef} type="file" multiple className="hidden" onChange={(e) => { void handleUploadInput(e); }} />
       </Suspense>
     </>
   );

@@ -66,22 +66,22 @@ export function Modal({
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       {/* M3 Scrim: 32% opacity */}
       <div
-        className={`absolute inset-0 bg-md-inverse-surface/32 ${closing ? "animate-backdrop-exit" : "animate-backdrop-enter"}`}
+        className={`absolute inset-0 bg-[var(--bansify-inverse-surface)]/32 ${closing ? "animate-backdrop-exit" : "animate-backdrop-enter"}`}
         style={{ backdropFilter: "blur(8px)", WebkitBackdropFilter: "blur(8px)" }}
         onClick={handleClose}
       />
       {/* M3 Dialog: 28px radius */}
       <div
         ref={modalRef}
-        className={`relative bg-white dark:bg-[#282828] rounded-[28px] ${noPadding ? "p-0 overflow-hidden" : "p-6 overflow-y-auto scrollbar-thin"} w-full ${sizeClasses[size]} mx-auto border border-gray-200 dark:border-[#383838] max-h-[90vh] ${closing ? "animate-spring-out" : "animate-spring-in"}`}
-        style={{ boxShadow: "var(--md-elevation-3)" }}
+        className={`relative bg-[var(--bansify-surface-container)] rounded-[28px] ${noPadding ? "p-0 overflow-hidden" : "p-6 overflow-y-auto scrollbar-thin"} w-full ${sizeClasses[size]} mx-auto border border-[var(--bansify-outline-variant)] max-h-[90vh] ${closing ? "animate-spring-out" : "animate-spring-in"}`}
+        style={{ boxShadow: "var(--bansify-elevation-3)" }}
       >
         {title && (
           <div className="flex items-center justify-between mb-5 select-none">
-            <h3 className="text-lg font-semibold text-md-on-surface tracking-tight">{title}</h3>
+            <h3 className="text-lg font-semibold text-[var(--bansify-on-surface)] tracking-tight">{title}</h3>
             <button
               onClick={handleClose}
-              className="text-md-on-surface-variant hover:text-md-on-surface transition-all p-2 rounded-full hover:bg-md-surface-container-highest cursor-pointer active:scale-90"
+              className="text-[var(--bansify-on-surface-variant)] hover:text-[var(--bansify-on-surface)] transition-all p-2 rounded-full hover:bg-[var(--bansify-surface-container-highest)] cursor-pointer active:scale-90"
               title="Close Modal"
             >
               <svg

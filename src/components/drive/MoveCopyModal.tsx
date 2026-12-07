@@ -55,13 +55,13 @@ export function MoveCopyModal({
     >
       <div className="space-y-4 select-none">
         {/* Segmented Tabs */}
-        <div className="flex bg-gray-100 dark:bg-[#333333] p-1 rounded-full border border-gray-200 dark:border-[#404040]">
+        <div className="flex bg-[var(--bansify-surface-container-high)] p-1 rounded-full border border-[var(--bansify-outline-variant)]">
           <button
             onClick={() => setMode("move")}
             className={`flex-1 py-2 text-xs font-semibold rounded-full transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
               mode === "move"
-                ? "bg-[#0494f4] text-white font-bold shadow-xs"
-                : "text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white"
+                ? "bg-[var(--bansify-primary)] text-white font-bold shadow-xs"
+                : "text-[var(--bansify-on-surface-variant)] hover:text-[var(--bansify-on-surface)]"
             }`}
           >
             <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
@@ -73,8 +73,8 @@ export function MoveCopyModal({
             onClick={() => setMode("copy")}
             className={`flex-1 py-2 text-xs font-semibold rounded-full transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
               mode === "copy"
-                ? "bg-[#0494f4] text-white font-bold shadow-xs"
-                : "text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white"
+                ? "bg-[var(--bansify-primary)] text-white font-bold shadow-xs"
+                : "text-[var(--bansify-on-surface-variant)] hover:text-[var(--bansify-on-surface)]"
             }`}
           >
             <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
@@ -86,7 +86,7 @@ export function MoveCopyModal({
 
         {/* Destination Folder Selection List */}
         <div>
-          <p className="text-[10px] font-semibold uppercase tracking-widest text-md-on-surface-variant mb-2 px-1">
+          <p className="text-[10px] font-semibold uppercase tracking-widest text-[var(--bansify-on-surface-variant)] mb-2 px-1">
             Select Destination Folder
           </p>
 
@@ -101,32 +101,32 @@ export function MoveCopyModal({
                   onClick={() => setSelectedFolderId(folder.id)}
                   className={`w-full flex items-center justify-between p-3 rounded-2xl text-left transition-all cursor-pointer border ${
                     isSelected
-                      ? "bg-[#0494f4]/15 border-[#0494f4] text-[#0494f4] font-semibold"
+                      ? "bg-[var(--bansify-primary)]/15 border-[var(--bansify-primary)] text-[var(--bansify-primary)] font-semibold"
                       : isCurrent
-                      ? "bg-gray-100/50 dark:bg-[#2c2c2c]/50 border-gray-200/40 dark:border-white/5 opacity-70"
-                      : "bg-gray-50 dark:bg-[#282828] border-gray-200 dark:border-[#383838] hover:bg-gray-100 dark:hover:bg-[#333333]"
+                      ? "bg-[var(--bansify-surface-container-high)]/50 border-[var(--bansify-outline-variant)]/40 opacity-70"
+                      : "bg-[var(--bansify-surface-container-low)] border-[var(--bansify-outline-variant)] hover:bg-[var(--bansify-surface-container-high)]"
                   }`}
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 text-xs ${
-                      isSelected ? "bg-[#0494f4] text-white" : "bg-[#0494f4]/15 text-[#0494f4]"
+                      isSelected ? "bg-[var(--bansify-primary)] text-white" : "bg-[var(--bansify-primary)]/15 text-[var(--bansify-primary)]"
                     }`}>
                       <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                         <path strokeLinecap="round" strokeLinejoin="round" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
                       </svg>
                     </div>
                     <div className="min-w-0">
-                      <p className="text-xs font-semibold truncate text-gray-900 dark:text-white">
+                      <p className="text-xs font-semibold truncate text-[var(--bansify-on-surface)]">
                         {folder.title}
                       </p>
                       {isCurrent && (
-                        <span className="text-[9.5px] text-gray-500 dark:text-gray-400 font-medium">Current location</span>
+                        <span className="text-[9.5px] text-[var(--bansify-on-surface-variant)] font-medium">Current location</span>
                       )}
                     </div>
                   </div>
 
                   {isSelected && (
-                    <div className="w-5 h-5 rounded-full bg-[#0494f4] text-white flex items-center justify-center shrink-0">
+                    <div className="w-5 h-5 rounded-full bg-[var(--bansify-primary)] text-white flex items-center justify-center shrink-0">
                       <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}>
                         <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
                       </svg>
@@ -137,7 +137,7 @@ export function MoveCopyModal({
             })}
 
             {folders.length === 0 && (
-              <div className="p-6 text-center text-xs text-md-on-surface-variant font-medium">
+              <div className="p-6 text-center text-xs text-[var(--bansify-on-surface-variant)] font-medium">
                 No folders available. Create a folder first.
               </div>
             )}
@@ -145,7 +145,7 @@ export function MoveCopyModal({
         </div>
 
         {/* Action Controls */}
-        <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2 pt-3 border-t border-md-outline-variant/20">
+        <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2 pt-3 border-t border-[var(--bansify-outline-variant)]/20">
           <Button
             variant="ghost"
             size="md"

@@ -93,3 +93,35 @@
 .duration-150 { animation-duration: 150ms; }
 .duration-200 { animation-duration: 200ms; }
 .duration-300 { animation-duration: 300ms; }
+
+/* ─── Design-system entrances (were referenced but never defined) ────── */
+@keyframes bdScaleIn { from { opacity: 0; transform: scale(0.96); } to { opacity: 1; transform: scale(1); } }
+@keyframes bdSpringIn { 0% { opacity: 0; transform: scale(0.92) translateY(10px); } 60% { opacity: 1; transform: scale(1.02) translateY(-1px); } 100% { opacity: 1; transform: scale(1) translateY(0); } }
+@keyframes bdSlideDown { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes bdBackdropExit { from { opacity: 1; } to { opacity: 0; } }
+@keyframes bdPreviewEnter { from { opacity: 0; transform: scale(0.96); } to { opacity: 1; transform: scale(1); } }
+@keyframes bdPreviewExit { from { opacity: 1; transform: scale(1); } to { opacity: 0; transform: scale(0.96); } }
+@keyframes bdSpringSlideUp { 0% { opacity: 0; transform: translateY(24px); } 65% { opacity: 1; transform: translateY(-2px); } 100% { opacity: 1; transform: translateY(0); } }
+@keyframes bdSpringOut { from { opacity: 1; transform: scale(1); } to { opacity: 0; transform: scale(0.94); } }
+@keyframes bdProgressIndeterminate { 0% { transform: translateX(-100%) scaleX(0.4); } 50% { transform: translateX(60%) scaleX(0.6); } 100% { transform: translateX(200%) scaleX(0.4); } }
+@keyframes bdPulseSlow { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
+
+.animate-scale-in { animation: bdScaleIn 220ms cubic-bezier(0.2, 0, 0, 1) both; }
+.animate-fade-in { animation: fadeIn 180ms ease-out both; }
+.animate-spring-in { animation: bdSpringIn 280ms cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+.animate-slide-down { animation: bdSlideDown 200ms cubic-bezier(0.2, 0, 0, 1) both; }
+.animate-pulse-slow { animation: bdPulseSlow 3.2s ease-in-out infinite; }
+.animate-backdrop-enter { animation: fadeIn 160ms ease-out both; }
+.animate-backdrop-exit { animation: bdBackdropExit 140ms ease-in both; }
+.animate-preview-enter { animation: bdPreviewEnter 240ms cubic-bezier(0.2, 0, 0, 1) both; }
+.animate-preview-exit { animation: bdPreviewExit 160ms ease-in both; }
+.animate-spring-slide-up { animation: bdSpringSlideUp 300ms cubic-bezier(0.34, 1.4, 0.64, 1) both; }
+.animate-spring-out { animation: bdSpringOut 150ms ease-in both; }
+.animate-progress-indeterminate { animation: bdProgressIndeterminate 1.4s cubic-bezier(0.4, 0, 0.2, 1) infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-scale-in, .animate-fade-in, .animate-spring-in, .animate-slide-down,
+  .animate-backdrop-enter, .animate-preview-enter, .animate-spring-slide-up {
+    animation: none !important;
+  }
+}

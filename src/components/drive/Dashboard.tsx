@@ -1,8 +1,5 @@
 import { useState, useRef, useEffect } from "react";
 import type { DriveFile } from "../../types";
-import { Header } from "../layout/Header";
-import { Sidebar } from "./Sidebar";
-import { Breadcrumb } from "./Breadcrumb";
 import { FileGrid } from "./FileGrid";
 import { UploadZone } from "./UploadZone";
 import { CreateFolderModal } from "./CreateFolderModal";
@@ -10,13 +7,13 @@ import { MoveCopyModal } from "./MoveCopyModal";
 import { FileInfoModal } from "./FileInfoModal";
 import { SettingsModal } from "./SettingsModal";
 import { FloatingTransferWidget } from "./FloatingTransferWidget";
-import { DashboardRootSection } from "./DashboardRootSection";
+import { DesignTopBar, type DriveChipId } from "../design/DesignTopBar";
+import { DesignHome } from "../design/DesignHome";
 import {
   type DashboardProps,
   FolderFilterSortBar,
   FloatingSelectionDock,
   RecentUploadContextMenu,
-  MobileSidebarDrawer,
 } from "./DashboardOverlays";
 
 export function Dashboard(props: DashboardProps) {
@@ -27,23 +24,26 @@ export function Dashboard(props: DashboardProps) {
     onRenameFile, onDeleteFile, onMoveFile, onCopyFile, onLogout, userProfile,
     accounts, activeAccountId, onAddAccount, onSwitchAccount, onRemoveAccount,
     activeFolderId, filterTopics, filterFiles, onPreview, allFiles, recentFiles,
-    indexing, indexingProgress, onDeleteFilesBatch, theme, setTheme,
+    onDeleteFilesBatch, theme, setTheme,
     onJoinUpdateChannel, joiningChannel = false, onClearCache, triggerConfirm,
     triggerToast, favouriteChunks = new Set(), onToggleLike, onShare,
     fileSharingEnabled, onToggleFileSharing, onOpenReceiveShare, ssoUser,
-    ssoAccounts, ssoActiveId, authuser = 0, onSwitchSsoAccount,
-    onSignOutSsoSlot, onSignOutAllSso, onUnlinkVault,
-    embedded = false, settingsSignal = 0,
+    embedded = false, settingsSignal = 0, onOpenNav,
+    shellSection = "my-drive", storageUsedBytes = 0, storageLimitBytes = 15 * 1024 * 1024 * 1024,
+    favouriteFiles = [],
   } = props;
   const [searchQuery, setSearchQuery] = useState("");
   const [showCreateFolder, setShowCreateFolder] = useState(false);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
 
   // Inside the shell the app keeps its own chrome out of the way and lets the shell open
-  // settings; every other behaviour is unchanged.
-  useEffect(() => {
-    if (embedded && settingsSignal) setShowSettingsModal(true);
-  }, [embedded, settingsSignal]);
+  // settings; every other behaviour is unchanged. The signal is consumed during render
+  // (React's derived-state pattern) instead of inside an extra effect pass.
+  const [prevSettingsSignal, setPrevSettingsSignal] = useState(settingsSignal);
+  if (embedded && settingsSignal !== prevSettingsSignal) {
+    setPrevSettingsSignal(settingsSignal);
+    if (settingsSignal) setShowSettingsModal(true);
+  }
   const [moveCopyTarget, setMoveCopyTarget] = useState<{ open: boolean; files: DriveFile[] } | null>(null);
   const [infoModalFile, setInfoModalFile] = useState<DriveFile | null>(null);
   const [recentContextMenu, setRecentContextMenu] = useState<{
@@ -78,6 +78,11 @@ export function Dashboard(props: DashboardProps) {
   }, []);
 
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
+  const [lastFolderId, setLastFolderId] = useState(activeFolderId);
+  if (lastFolderId !== activeFolderId) {
+    setLastFolderId(activeFolderId);
+    setSelectedCategory("all");
+  }
   const [sortBy, setSortBy] = useState<"name" | "size" | "date">("date");
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("desc");
   const [gridBoxSize, setGridBoxSize] = useState<"small" | "medium" | "large">(() => {
@@ -110,10 +115,8 @@ export function Dashboard(props: DashboardProps) {
     selectionState.folderId === activeFolderId ? selectionState.ids : new Set<number>();
 
   const mainRef = useRef<HTMLElement | null>(null);
-  const mobileFileInputRef = useRef<HTMLInputElement | null>(null);
   const dragCounter = useRef(0);
   const [isDraggingPage, setIsDraggingPage] = useState(false);
-  const [showMobileSidebar, setShowMobileSidebar] = useState(false);
 
   const handleToggleSelect = (id: number) => {
     setSelectionState((prevState) => {
@@ -142,7 +145,14 @@ export function Dashboard(props: DashboardProps) {
     return "other";
   };
 
-  if (selectedCategory !== "all") {
+  if (selectedCategory === "docs") {
+    filtered = filtered.filter((f) => getFileCategory(f.name) === "document");
+  } else if (selectedCategory === "media") {
+    filtered = filtered.filter((f) => ["image", "video", "audio"].includes(getFileCategory(f.name)));
+  } else if (selectedCategory === "starred") {
+    filtered = filtered.filter((f) => favouriteChunks.has(f.manifest.chunks.join(",")));
+  } else if (selectedCategory !== "all" && selectedCategory !== "folders") {
+    // Folder-view sort bar categories: image | video | audio | document | other
     filtered = filtered.filter((f) => getFileCategory(f.name) === selectedCategory);
   }
 
@@ -245,7 +255,7 @@ export function Dashboard(props: DashboardProps) {
   }, [onFileDrop]);
 
   return (
-    <div className={`${embedded ? "h-full" : "h-screen max-h-screen"} overflow-hidden bg-white dark:bg-[#212121] flex flex-col relative transition-colors duration-300`}>
+    <div className={`${embedded ? "h-full" : "h-screen max-h-screen"} overflow-hidden bd-canvas flex flex-col relative transition-colors duration-300`}>
       <FloatingTransferWidget
         uploads={uploads}
         downloadProgress={downloadProgress}
@@ -255,87 +265,56 @@ export function Dashboard(props: DashboardProps) {
 
       {isDraggingPage && (
         <div
-          className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-black/40 border-[3px] border-dashed border-[#0494f4]/80 m-4 rounded-3xl animate-fade-in pointer-events-none"
+          className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-black/40 border-[3px] border-dashed border-[var(--bansify-primary)]/80 m-4 rounded-3xl animate-fade-in pointer-events-none"
           style={{ backdropFilter: "blur(20px)", WebkitBackdropFilter: "blur(20px)" }}
         >
           <p className="text-white text-xl font-black tracking-tight">Drop files anywhere to upload</p>
-          <p className="text-surface-300 text-xs font-bold uppercase tracking-wider mt-1.5 opacity-80">Upload instantly to your active folder</p>
+          <p className="text-[var(--bansify-outline-variant)] text-xs font-bold uppercase tracking-wider mt-1.5 opacity-80">Upload instantly to your active folder</p>
         </div>
       )}
 
-      {!embedded && (<Header
-        driveTitle={driveConfig.chatTitle}
+      <DesignTopBar
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
-        onLogout={onLogout}
-        userProfile={userProfile}
-        accounts={accounts}
-        activeAccountId={activeAccountId}
-        onAddAccount={onAddAccount}
-        onSwitchAccount={onSwitchAccount}
-        onRemoveAccount={onRemoveAccount}
-        theme={theme}
-        setTheme={setTheme}
-        onMenuClick={() => setShowMobileSidebar(true)}
-        onOpenReceiveShare={() => onOpenReceiveShare?.()}
-        fileSharingEnabled={fileSharingEnabled}
-        onToggleFileSharing={onToggleFileSharing}
-        onJoinUpdateChannel={onJoinUpdateChannel}
-        joiningChannel={joiningChannel}
-        onClearCache={onClearCache}
-        onOpenSettingsModal={() => setShowSettingsModal(true)}
-        ssoUser={ssoUser}
-        ssoAccounts={ssoAccounts}
-        ssoActiveId={ssoActiveId}
-        authuser={authuser}
-        onSwitchSsoAccount={onSwitchSsoAccount}
-        onSignOutSsoSlot={onSignOutSsoSlot}
-        onSignOutAllSso={onSignOutAllSso}
-        onUnlinkVault={onUnlinkVault}
+        title={activeFolder?.title ?? "My Drive"}
+        subtitle={activeFolder ? "Folder contents" : "Encrypted cloud files & backups"}
+        onBack={activeFolderId !== null ? onBackToRoot : undefined}
+        onMenuClick={onOpenNav ?? (() => setShowSettingsModal(true))}
+        onAvatarClick={() => setShowSettingsModal(true)}
+        userInitial={(ssoUser?.name || userProfile?.firstName || "U").charAt(0).toUpperCase()}
+        activeChip={(["all", "folders", "docs", "media", "starred"].includes(selectedCategory) ? selectedCategory : "all") as DriveChipId}
+        onChipChange={(chip) => setSelectedCategory(chip)}
+        showChips={activeFolderId === null}
       />
-      )}
 
       <div className="flex flex-1 overflow-hidden">
-        {!embedded && (<Sidebar
-          folders={topics}
-          activeFolderId={activeFolderId}
-          onFolderClick={onFolderClick}
-          onCreateFolder={() => setShowCreateFolder(true)}
-          onBackToRoot={onBackToRoot}
-          allFiles={allFiles}
-          indexing={indexing}
-          indexingProgress={indexingProgress}
-          onJoinUpdateChannel={onJoinUpdateChannel}
-          joiningChannel={joiningChannel}
-          onOpenReceiveShare={() => onOpenReceiveShare?.()}
-        />
-        )}
-
-        <main ref={mainRef} className="flex-1 min-w-0 overflow-y-auto p-3 sm:p-5 lg:p-8">
-          <Breadcrumb
-            folderName={activeFolder?.title ?? null}
-            onBackToRoot={onBackToRoot}
-          />
-
+        <main ref={mainRef} className="flex-1 min-w-0 overflow-y-auto px-4 sm:px-6 lg:px-8 pb-28 pt-4">
           {activeFolderId === null ? (
-            <DashboardRootSection
-              client={client} driveConfig={driveConfig} searchQuery={searchQuery}
-              recentFiles={recentFiles} displayedTopics={displayedTopics} matchingFiles={matchingFiles}
-              allFiles={allFiles} loadingFiles={loadingFiles} selectedFileIds={selectedFileIds}
-              favouriteChunks={favouriteChunks} gridBoxSize={gridBoxSize} onPreview={onPreview}
+            <DesignHome
+              searchQuery={searchQuery}
+              storageUsedBytes={storageUsedBytes} storageLimitBytes={storageLimitBytes}
+              folders={displayedTopics}
+              matchingFiles={matchingFiles}
+              favouriteFiles={favouriteFiles}
+              recentFiles={recentFiles}
+              shellSection={shellSection}
+              starredOnly={selectedCategory === "starred" || shellSection === "starred"}
+              foldersOnly={selectedCategory === "folders"}
+              onFolderClick={onFolderClick}
+              onRenameFolder={onRenameFolder}
+              onDeleteFolder={onDeleteFolder}
+              onPreview={onPreview}
               onRecentContextMenu={handleRecentContextMenu}
-              onShowCreateFolder={() => setShowCreateFolder(true)}
-              onFolderClick={onFolderClick} onRenameFolder={onRenameFolder} onDeleteFolder={onDeleteFolder}
-              onDownload={(f) => void onDownload(f)} onRenameFile={onRenameFile} onDeleteFile={onDeleteFile}
-              onToggleSelect={handleToggleSelect} onToggleSelectAll={handleToggleSelectAll}
-              onToggleLike={onToggleLike} onShare={onShare}
-              onOpenMoveCopy={(filesToMove) => setMoveCopyTarget({ open: true, files: filesToMove })}
-              onOpenDetails={(file) => setInfoModalFile(file)}
             />
           ) : (
             <div className="space-y-8">
               <UploadZone onDrop={onFileDrop} onImportShareHash={(hash) => onOpenReceiveShare?.(hash)} />
               <div className="space-y-6">
+                {selectedCategory === "folders" ? (
+                  <div className="bd-card p-5 text-[13px] bd-font-body bd-on-variant">
+                    You are browsing a folder. Switch back to a file filter to see your files here.
+                  </div>
+                ) : (
                 <FolderFilterSortBar
                   selectedCategory={selectedCategory} onSelectCategory={setSelectedCategory}
                   sortBy={sortBy}
@@ -351,13 +330,12 @@ export function Dashboard(props: DashboardProps) {
                   onToggleSortDropdown={() => setShowSortDropdown(!showSortDropdown)}
                   sortDropdownRef={sortDropdownRef}
                 />
-                <div className="pt-4 border-t border-surface-300/40 dark:border-surface-300/10">
-                  <h2 className="text-sm font-extrabold uppercase tracking-widest text-surface-600 mb-5">
-                    Files
-                    <span className="text-[10px] font-bold text-surface-500 ml-2 bg-surface-200/60 dark:bg-surface-300/15 px-2 py-0.5 rounded-full font-mono border border-surface-300/10">
-                      {displayedFiles.length}
-                    </span>
-                  </h2>
+                )}
+                <div className="pt-4">
+                  <div className="flex items-center justify-between gap-3 mb-4 px-0.5">
+                    <h2 className="bd-font-body text-[16px] leading-[22px] font-medium text-[var(--bansify-on-surface)]">Files</h2>
+                    <span className="bd-font-mono text-[12px] bd-on-variant tabular-nums">{displayedFiles.length} {displayedFiles.length === 1 ? "file" : "files"}</span>
+                  </div>
                   <FileGrid
                     client={client} driveConfig={driveConfig} files={displayedFiles}
                     loading={loadingFiles} onDownload={(f) => void onDownload(f)} onPreview={onPreview}
@@ -383,19 +361,6 @@ export function Dashboard(props: DashboardProps) {
         onBatchDownload={() => void handleBatchDownload()}
         onBatchDelete={handleBatchDelete}
         onCancelSelection={() => setSelectionState({ folderId: activeFolderId, ids: new Set() })}
-      />
-
-      <input
-        ref={mobileFileInputRef}
-        type="file"
-        multiple
-        className="hidden"
-        onChange={(e) => {
-          if (e.target.files && e.target.files.length > 0) {
-            onFileDrop(Array.from(e.target.files));
-            e.target.value = "";
-          }
-        }}
       />
 
       <MoveCopyModal
@@ -467,31 +432,7 @@ export function Dashboard(props: DashboardProps) {
         onSubmit={onCreateFolder}
       />
 
-      <button
-        onClick={() => {
-          if (activeFolderId === null) setShowCreateFolder(true);
-          else mobileFileInputRef.current?.click();
-        }}
-        className="lg:hidden fixed bottom-10 right-6 z-40 w-14 h-14 rounded-2xl bg-brand-500 hover:bg-brand-650 text-white flex items-center justify-center shadow-lg active:scale-95 transition-all duration-150 cursor-pointer border border-brand-600/10 focus:outline-none"
-        title={activeFolderId === null ? "Create Folder" : "Upload Files"}
-      >
-        +
-      </button>
 
-      <MobileSidebarDrawer
-        open={showMobileSidebar}
-        topics={topics}
-        activeFolderId={activeFolderId}
-        allFiles={allFiles}
-        indexing={indexing}
-        indexingProgress={indexingProgress}
-        onClose={() => setShowMobileSidebar(false)}
-        onFolderClick={onFolderClick}
-        onCreateFolder={() => setShowCreateFolder(true)}
-        onBackToRoot={onBackToRoot}
-        onJoinUpdateChannel={onJoinUpdateChannel}
-        joiningChannel={joiningChannel}
-      />
     </div>
   );
 }

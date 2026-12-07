@@ -1,0 +1,163 @@
+import type { ReactNode } from "react";
+import { ScallopBadge, ScallopWatermark } from "./ScallopBadge";
+
+export type DriveNavId = "my-drive" | "recent" | "starred";
+
+interface DriveShellProps {
+  /** Currently active nav item ("my-drive" | "recent" | "starred"). */
+  activeNav: string;
+  onNavSelect: (id: DriveNavId) => void;
+  /** Nav item that has no backend yet — surfaces an honest toast, never a fake view. */
+  onNavUnavailable: (label: string) => void;
+  /** Opens the file picker / upload flow (wired by the app to the real uploader). */
+  onUpload: () => void;
+  open: boolean;
+  onClose: () => void;
+  userName: string;
+  userEmail?: string | null;
+  userInitial: string;
+  /** Opens the settings surface (wired by the app). */
+  onOpenSettings: () => void;
+  usedBytes: number;
+  limitBytes: number;
+  children: ReactNode;
+}
+
+function formatBytesShort(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes <= 0) return "0 B";
+  const units = ["B", "KB", "MB", "GB", "TB"];
+  let value = bytes; let unit = 0;
+  while (value >= 1024 && unit < units.length - 1) { value /= 1024; unit += 1; }
+  return `${value >= 100 ? Math.round(value) : value.toFixed(1)} ${units[unit]}`;
+}
+
+const NAV: { id: DriveNavId | null; label: string; icon: string; iconClass: string }[] = [
+  { id: "my-drive", label: "My Drive", icon: "folder", iconClass: "" },
+  { id: null, label: "Shared with me", icon: "group", iconClass: "text-[var(--bansify-card-blue)]" },
+  { id: "recent", label: "Recent", icon: "schedule", iconClass: "text-[var(--bansify-card-purple)]" },
+  { id: "starred", label: "Starred", icon: "star_border", iconClass: "text-[var(--bansify-card-peach)]" },
+  { id: null, label: "Offline", icon: "offline_pin", iconClass: "text-[var(--bansify-card-mint)]" },
+  { id: null, label: "Trash", icon: "delete", iconClass: "text-[var(--bansify-card-rose)]" },
+];
+
+/**
+ * Bansify Drive app shell — replaces BansifyShell with the design system's
+ * Drive navigation drawer (apps/drive/menu-drawer). Renders:
+ *  - a persistent desktop sidebar (>= lg), and
+ *  - a slide-in overlay drawer on mobile (controlled by `open`).
+ */
+export function DriveShell(props: DriveShellProps) {
+  const { activeNav, onNavSelect, onNavUnavailable, onUpload, open, onClose, userName, userEmail, userInitial, onOpenSettings, usedBytes, limitBytes, children } = props;
+  const pct = limitBytes > 0 ? Math.min(100, (usedBytes / limitBytes) * 100) : 0;
+  const usedLabel = formatBytesShort(usedBytes);
+  const limitLabel = formatBytesShort(limitBytes);
+
+  const drawerContent = (
+    <>
+      <ScallopWatermark />
+      <div className="relative z-10 flex flex-col gap-6">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <ScallopBadge pastel="cyan" size={40} icon="cloud" />
+            <h1 className="bd-font-headline text-[22px] leading-7 font-medium text-[var(--bansify-on-surface)] truncate">
+              Bansify <span className="text-[var(--bansify-card-cyan)]">Drive</span>
+            </h1>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close navigation"
+            className="lg:hidden inline-flex items-center justify-center w-9 h-9 rounded-full bd-surface bd-on-variant hover:text-[var(--bansify-on-surface)] transition-colors duration-[120ms]"
+          >
+            <span className="material-symbols-outlined icon-md">chevron_left</span>
+          </button>
+        </div>
+
+        <button
+          type="button"
+          onClick={onUpload}
+          className="bd-pill bd-pill-cyan bd-focus w-full justify-center px-6 py-3 text-[14px] font-semibold bd-font-headline tracking-[0.1px]"
+        >
+          <span className="material-symbols-outlined icon-md">upload</span>
+          Upload
+        </button>
+
+        <nav aria-label="Drive sections" className="flex flex-col gap-1">
+          {NAV.map((item) => {
+            const active = item.id !== null && activeNav === item.id;
+            const base =
+              "w-full flex items-center gap-4 px-4 py-3 rounded-full transition-colors duration-[120ms] ease-out ";
+            const cls = active
+              ? base + "bd-chip-active"
+              : base + "text-[var(--bansify-on-surface-variant)] hover:bg-[var(--bansify-surface-container)] hover:text-[var(--bansify-on-surface)]";
+            return (
+              <button
+                key={item.label}
+                type="button"
+                aria-current={active ? "page" : undefined}
+                onClick={() => (item.id ? onNavSelect(item.id) : onNavUnavailable(item.label))}
+                className={cls}
+              >
+                <span className={`material-symbols-outlined icon-md ${active ? "" : item.iconClass}`}>{item.icon}</span>
+                <span className={`bd-font-headline text-[14px] font-semibold tracking-[0.1px] ${active ? "" : "bd-font-body font-medium text-[15px]"}`}>
+                  {item.label}
+                </span>
+              </button>
+            );
+          })}
+        </nav>
+      </div>
+
+      <div className="relative z-10 bd-card p-4 flex flex-col gap-4">
+        <div className="flex flex-col gap-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="bd-font-body text-[12px] font-semibold text-[var(--bansify-on-surface)] tracking-[0.3px]">Storage</span>
+            <span className="bd-font-mono text-[12px] bd-on-variant tabular-nums">
+              {usedLabel} / {limitLabel}
+            </span>
+          </div>
+          <div className="bd-progress h-1.5 w-full" role="progressbar" aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100} aria-label="Storage used">
+            <div className="bd-progress-fill" style={{ width: `${pct}%` }} />
+          </div>
+        </div>
+        <button type="button" onClick={onOpenSettings} aria-label="Open settings" className="flex items-center gap-2 min-w-0 rounded-2xl px-2 py-2 -mx-2 hover:bg-[var(--bansify-surface-container-high)] transition-colors duration-[120ms] text-left bd-focus">
+          <ScallopBadge pastel="primary" size={36}>
+            <span className="bd-font-body text-[12px] font-semibold text-[var(--bansify-on-primary-container)]">{userInitial}</span>
+          </ScallopBadge>
+          <div className="min-w-0 flex flex-col flex-1">
+            <span className="bd-font-headline text-[15px] leading-5 font-medium text-[var(--bansify-on-surface)] truncate">{userName}</span>
+            {userEmail ? (
+              <span className="bd-font-body text-[13px] leading-[18px] bd-on-variant truncate">{userEmail}</span>
+            ) : null}
+          </div>
+          <span className="material-symbols-outlined icon-md bd-on-variant shrink-0">settings</span>
+        </button>
+      </div>
+    </>
+  );
+
+  return (
+    <div className="h-full w-full flex overflow-hidden bd-canvas">
+      {/* Desktop sidebar */}
+      <aside
+        aria-label="Drive navigation"
+        data-browser-chrome
+        className="hidden lg:flex w-80 shrink-0 h-full flex-col justify-between gap-6 p-6 relative overflow-hidden bd-surface-low border-r bd-outline"
+      >
+        {drawerContent}
+      </aside>
+
+      {/* Mobile drawer overlay */}
+      {open && (
+        <div className="lg:hidden fixed inset-0 z-40" role="dialog" aria-modal="true" aria-label="Drive navigation">
+          <button type="button" aria-label="Close navigation" onClick={onClose} className="absolute inset-0 bg-black/50 backdrop-blur-[2px] cursor-default" />
+          <aside className="absolute inset-y-0 left-0 w-80 max-w-[85vw] flex flex-col justify-between gap-6 p-5 relative overflow-hidden bd-surface-low rounded-r-3xl shadow-2xl animate-fade-in">
+            {drawerContent}
+          </aside>
+        </div>
+      )}
+
+      <div className="flex-1 min-w-0 h-full flex flex-col overflow-hidden">{children}</div>
+    </div>
+  );
+}

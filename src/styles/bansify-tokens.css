@@ -1,0 +1,92 @@
+/* Bansify design system - CSS custom properties.
+   :root = light theme; .dark / [data-theme="dark"] = dark theme.
+   Generated from design-system/bansify-design-system.md */
+
+:root {
+  --bansify-success: #1A7F42;
+  --bansify-on-success: #FFFFFF;
+  --bansify-card-blue: #D3E2FC;
+  --bansify-on-card-blue: #0D3D7A;
+  --bansify-card-purple: #E8D5FC;
+  --bansify-on-card-purple: #4B1C80;
+  --bansify-card-cyan: #CDEAF4;
+  --bansify-on-card-cyan: #0C5166;
+  --bansify-card-peach: #F3DDC4;
+  --bansify-on-card-peach: #63380A;
+  --bansify-card-mint: #CDEFD8;
+  --bansify-on-card-mint: #115C2D;
+  --bansify-card-rose: #F6D4E3;
+  --bansify-on-card-rose: #741945;
+
+  --bansify-primary: #4B46C8;
+  --bansify-on-primary: #FFFFFF;
+  --bansify-primary-container: #4B46C8;
+  --bansify-on-primary-container: #FFFFFF;
+  --bansify-secondary: #5B5887;
+  --bansify-on-secondary: #FFFFFF;
+  --bansify-secondary-container: #E4E1F7;
+  --bansify-on-secondary-container: #2D2A5E;
+  --bansify-tertiary: #7D4E2D;
+  --bansify-on-tertiary: #FFFFFF;
+  --bansify-tertiary-container: #F3DDC4;
+  --bansify-on-tertiary-container: #63380A;
+  --bansify-error: #BA1A1A;
+  --bansify-on-error: #FFFFFF;
+  --bansify-error-container: #FFDAD6;
+  --bansify-on-error-container: #93000A;
+  --bansify-background: #F7F5FA;
+  --bansify-on-background: #1C1B22;
+  --bansify-surface: #F7F5FA;
+  --bansify-surface-dim: #E8E5F0;
+  --bansify-surface-bright: #FFFFFF;
+  --bansify-surface-container-lowest: #FFFFFF;
+  --bansify-surface-container-low: #F1EFF7;
+  --bansify-surface-container: #ECEAF3;
+  --bansify-surface-container-high: #E4E1EC;
+  --bansify-surface-container-highest: #DDD9E7;
+  --bansify-on-surface: #1C1B22;
+  --bansify-surface-variant: #E4E1EC;
+  --bansify-on-surface-variant: #53515E;
+  --bansify-outline: #7A7787;
+  --bansify-outline-variant: #D0CCD9;
+  --bansify-inverse-surface: #312F38;
+  --bansify-inverse-on-surface: #F4F1FA;
+  --bansify-inverse-primary: #C2C0FF;
+}
+
+.dark, [data-theme="dark"] {
+  --bansify-primary: #C2C0FF;
+  --bansify-on-primary: #1D1779;
+  --bansify-primary-container: #4B46C8;
+  --bansify-on-primary-container: #FFFFFF;
+  --bansify-secondary: #C6C3F0;
+  --bansify-on-secondary: #2D2A54;
+  --bansify-secondary-container: #3D3A69;
+  --bansify-on-secondary-container: #E4E1F7;
+  --bansify-tertiary: #FFB885;
+  --bansify-on-tertiary: #4E2605;
+  --bansify-tertiary-container: #6A3912;
+  --bansify-on-tertiary-container: #FFE1CC;
+  --bansify-error: #FFB4AB;
+  --bansify-on-error: #690005;
+  --bansify-error-container: #93000A;
+  --bansify-on-error-container: #FFDAD6;
+  --bansify-background: #121118;
+  --bansify-on-background: #E6E3EE;
+  --bansify-surface: #121118;
+  --bansify-surface-dim: #121118;
+  --bansify-surface-bright: #383641;
+  --bansify-surface-container-lowest: #0D0C12;
+  --bansify-surface-container-low: #1B1A22;
+  --bansify-surface-container: #201E28;
+  --bansify-surface-container-high: #2A2833;
+  --bansify-surface-container-highest: #35333E;
+  --bansify-on-surface: #E6E3EE;
+  --bansify-surface-variant: #464452;
+  --bansify-on-surface-variant: #C7C4D3;
+  --bansify-outline: #918E9E;
+  --bansify-outline-variant: #464452;
+  --bansify-inverse-surface: #E6E3EE;
+  --bansify-inverse-on-surface: #312F38;
+  --bansify-inverse-primary: #4B46C8;
+}

@@ -12,7 +12,7 @@ export const TextPreviewView: React.FC<TextPreviewViewProps> = ({ isTextLoading,
     <div className="bg-[#0d1117] border border-white/[0.06] rounded-xl overflow-hidden min-h-full">
       {isTextLoading ? (
         <div className="flex items-center justify-center p-20 gap-3">
-          <div className="w-5 h-5 border-2 border-brand-400 border-t-transparent rounded-full animate-spin" />
+          <div className="w-5 h-5 border-2 border-[var(--bansify-inverse-primary)] border-t-transparent rounded-full animate-spin" />
           <span className="text-white/40 text-sm">Loading document...</span>
         </div>
       ) : (
@@ -54,7 +54,7 @@ export const PdfPreviewView: React.FC<PdfPreviewViewProps> = ({ file, url, onDow
       {onDownload && (
         <button
           onClick={() => void onDownload()}
-          className="h-7 px-3 rounded-lg bg-white/[0.06] hover:bg-brand-500/20 text-[10px] font-bold text-white/50 hover:text-brand-400 transition-all cursor-pointer flex items-center gap-1.5"
+          className="h-7 px-3 rounded-lg bg-white/[0.06] hover:bg-[var(--bansify-primary-container)]/20 text-[10px] font-bold text-white/50 hover:text-[var(--bansify-inverse-primary)] transition-all cursor-pointer flex items-center gap-1.5"
         >
           Save
         </button>
@@ -88,7 +88,7 @@ export const SheetPreviewView: React.FC<SheetPreviewViewProps> = ({
   <div className="w-full h-full max-w-5xl mx-auto p-2 sm:p-4 flex flex-col text-left">
     {isSheetLoading ? (
       <div className="flex-1 flex items-center justify-center gap-3">
-        <div className="w-5 h-5 border-2 border-brand-400 border-t-transparent rounded-full animate-spin" />
+        <div className="w-5 h-5 border-2 border-[var(--bansify-inverse-primary)] border-t-transparent rounded-full animate-spin" />
         <span className="text-white/40 text-sm font-medium">Parsing spreadsheet data...</span>
       </div>
     ) : (
@@ -101,7 +101,7 @@ export const SheetPreviewView: React.FC<SheetPreviewViewProps> = ({
                 onClick={() => onSheetSwitch(index)}
                 className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer shrink-0 ${
                   activeSheetIndex === index
-                    ? "bg-brand-500 text-white shadow-md"
+                    ? "bg-[var(--bansify-primary-container)] text-white shadow-md"
                     : "bg-white/[0.06] text-white/50 hover:text-white/80 hover:bg-white/[0.1]"
                 }`}
               >
@@ -163,7 +163,7 @@ export const DocxPreviewView: React.FC<DocxPreviewViewProps> = ({
   <div className="w-full h-full max-w-4xl mx-auto p-2 sm:p-4 flex flex-col relative">
     {loadingDocx && (
       <div className="absolute inset-0 flex items-center justify-center bg-black/80 z-10 gap-3">
-        <div className="w-5 h-5 border-2 border-brand-400 border-t-transparent rounded-full animate-spin" />
+        <div className="w-5 h-5 border-2 border-[var(--bansify-inverse-primary)] border-t-transparent rounded-full animate-spin" />
         <span className="text-white/40 text-sm">Rendering document pages...</span>
       </div>
     )}

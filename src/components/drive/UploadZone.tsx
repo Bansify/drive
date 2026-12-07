@@ -77,8 +77,8 @@ export function UploadZone({ onDrop, disabled, onImportShareHash }: UploadZonePr
         onClick={handleZoneClick}
         className={`relative border-2 rounded-[20px] p-8 transition-all duration-200 text-center cursor-pointer group select-none ${
           isDragging
-            ? "border-md-primary bg-md-primary-container/20 scale-[1.005]"
-            : "border-md-outline-variant border-dashed hover:border-md-primary/50 bg-md-surface-container-lowest hover:bg-md-surface-container-low"
+            ? "border-[var(--bansify-primary)] bg-[var(--bansify-primary-container)]/20 scale-[1.005]"
+            : "border-[var(--bansify-outline-variant)] border-dashed hover:border-[var(--bansify-primary)]/50 bg-[var(--bansify-surface-container-lowest)] hover:bg-[var(--bansify-surface-container-low)]"
         } ${disabled ? "opacity-40 pointer-events-none" : ""}`}
       >
         <input
@@ -98,8 +98,8 @@ export function UploadZone({ onDrop, disabled, onImportShareHash }: UploadZonePr
           <div
             className={`w-14 h-14 rounded-2xl flex items-center justify-center transition-all duration-200 ${
               isDragging
-                ? "bg-md-primary text-md-on-primary"
-                : "bg-md-surface-container-high group-hover:bg-md-surface-container-highest border border-md-outline-variant text-md-on-surface-variant"
+                ? "bg-[var(--bansify-primary)] text-[var(--bansify-on-primary)]"
+                : "bg-[var(--bansify-surface-container-high)] group-hover:bg-[var(--bansify-surface-container-highest)] border border-[var(--bansify-outline-variant)] text-[var(--bansify-on-surface-variant)]"
             }`}
           >
             <svg
@@ -118,10 +118,10 @@ export function UploadZone({ onDrop, disabled, onImportShareHash }: UploadZonePr
           </div>
 
           <div>
-            <p className="text-sm font-semibold text-md-on-surface tracking-tight">
+            <p className="text-sm font-semibold text-[var(--bansify-on-surface)] tracking-tight">
               {isDragging ? "Drop files here" : "Drag & drop files"}
             </p>
-            <p className="text-xs text-md-on-surface-variant mt-1 font-medium">
+            <p className="text-xs text-[var(--bansify-on-surface-variant)] mt-1 font-medium">
               or click to browse • Unlimited Telegram Vault storage
             </p>
           </div>
@@ -133,23 +133,23 @@ export function UploadZone({ onDrop, disabled, onImportShareHash }: UploadZonePr
         <form
           onSubmit={handleImportSubmit}
           onClick={(e) => e.stopPropagation()}
-          className="p-2 sm:p-3 rounded-[16px] bg-md-surface-container border border-md-outline-variant/30 flex items-center gap-2 select-none overflow-hidden"
+          className="p-2 sm:p-3 rounded-[16px] bg-[var(--bansify-surface-container)] border border-[var(--bansify-outline-variant)]/30 flex items-center gap-2 select-none overflow-hidden"
         >
           <div className="flex items-center gap-1.5 pl-1 shrink-0">
             <span className="text-sm">🔑</span>
-            <span className="text-xs font-semibold text-md-on-surface hidden xs:inline">Import Share Token:</span>
+            <span className="text-xs font-semibold text-[var(--bansify-on-surface)] hidden xs:inline">Import Share Token:</span>
           </div>
           <input
             type="text"
             value={shareHashInput}
             onChange={(e) => setShareHashInput(e.target.value)}
             placeholder="Paste share token..."
-            className="flex-1 min-w-0 px-3 py-2 rounded-xl bg-md-surface-container-lowest border border-md-outline-variant text-xs font-mono text-md-on-surface placeholder:text-md-outline focus:outline-none focus:border-md-primary"
+            className="flex-1 min-w-0 px-3 py-2 rounded-xl bg-[var(--bansify-surface-container-lowest)] border border-[var(--bansify-outline-variant)] text-xs font-mono text-[var(--bansify-on-surface)] placeholder:text-[var(--bansify-outline)] focus:outline-none focus:border-[var(--bansify-primary)]"
           />
           <button
             type="submit"
             disabled={!shareHashInput.trim()}
-            className="px-3.5 sm:px-4 py-2 rounded-[14px] bg-md-primary hover:brightness-95 text-md-on-primary text-xs font-semibold whitespace-nowrap transition-all active:scale-95 disabled:opacity-40 cursor-pointer shrink-0"
+            className="px-3.5 sm:px-4 py-2 rounded-[14px] bg-[var(--bansify-primary)] hover:brightness-95 text-[var(--bansify-on-primary)] text-xs font-semibold whitespace-nowrap transition-all active:scale-95 disabled:opacity-40 cursor-pointer shrink-0"
           >
             Import File
           </button>
