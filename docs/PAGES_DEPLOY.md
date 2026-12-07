@@ -25,7 +25,9 @@ and without a modern Node it dies before Vite is even loaded
 | Build command | `npm ci && npm run build` (plain `npm run build` works too, lockfile now committed) |
 | Build output directory | `dist` |
 | Node version | `22` (read from `.nvmrc`; also pinned in `package.json` `engines`) |
-| `_redirects` | `public/_redirects` ships the SPA fallback (`/* /index.html 200`) |
+| `_redirects` | `public/_redirects` ships the SPA fallback (`/s/*`, `/u/*`, `/* /index.html 200`) |
+| `_headers` | `public/_headers` — `nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `max-age=0, must-revalidate` so deploys never serve stale HTML/assets |
+| `robots.txt` / `sitemap.xml` | shipped at `public/robots.txt` and `public/sitemap.xml` (landing page only; `/u/*` slots are not advertised) |
 
 ## Verifying a fresh checkout builds
 
@@ -41,5 +43,5 @@ This exact sequence was run locally on 2026-12-07 and passes.
 
 - The worker is NOT part of this Pages build; it ships via Workers Builds (`worker/wrangler.toml`).
 - `?embed=1` behaviour is independent of hosting.
-- SPA fallback and cache headers live in `public/_redirects` and `public/_headers` if present —
-  do not point Pages at `.` or `public` as output, or routing breaks.
+- SPA fallback and cache headers live in `public/_redirects` and `public/_headers` —
+  do not point Pages at `.` or `public` as output, or routing and header rules silently break.

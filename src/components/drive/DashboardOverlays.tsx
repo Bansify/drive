@@ -9,6 +9,7 @@ import type {
   SavedAccount,
   UserProfile,
   GothwadSsoUser,
+  GothwadAccountItem,
 } from "../../types";
 import type { Theme } from "../../hooks/useTheme";
 import { FileIcon } from "./FileIcon";
@@ -74,6 +75,14 @@ export interface DashboardProps {
   onToggleFileSharing?: () => void;
   onOpenReceiveShare?: (hash?: string) => void;
   ssoUser?: GothwadSsoUser | null;
+  /** Bansify SSO session — powers the authenticated account sheet. */
+  ssoAccounts?: GothwadAccountItem[];
+  ssoActiveId?: string | null;
+  authuser?: number;
+  onSwitchSsoAccount?: (acct: GothwadAccountItem) => void | Promise<void>;
+  onSignOutSsoSlot?: (slotId: string) => void | Promise<void>;
+  onSignOutAllSso?: () => void | Promise<void>;
+  onUnlinkVault?: () => void | Promise<void>;
 }
 
 export const FolderFilterSortBar: React.FC<{

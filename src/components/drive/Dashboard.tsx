@@ -9,6 +9,7 @@ import { SettingsModal } from "./SettingsModal";
 import { FloatingTransferWidget } from "./FloatingTransferWidget";
 import { DesignTopBar, type DriveChipId } from "../design/DesignTopBar";
 import { DesignHome } from "../design/DesignHome";
+import { openDriveAccountMenu } from "../../lib/driveAccountMenu";
 import {
   type DashboardProps,
   FolderFilterSortBar,
@@ -28,6 +29,8 @@ export function Dashboard(props: DashboardProps) {
     onJoinUpdateChannel, joiningChannel = false, onClearCache, triggerConfirm,
     triggerToast, favouriteChunks = new Set(), onToggleLike, onShare,
     fileSharingEnabled, onToggleFileSharing, onOpenReceiveShare, ssoUser,
+    ssoAccounts = [], ssoActiveId = null, authuser = 0,
+    onSwitchSsoAccount, onSignOutSsoSlot, onSignOutAllSso, onUnlinkVault,
     embedded = false, settingsSignal = 0, onOpenNav,
     shellSection = "my-drive", storageUsedBytes = 0, storageLimitBytes = 15 * 1024 * 1024 * 1024,
     favouriteFiles = [],
@@ -35,6 +38,28 @@ export function Dashboard(props: DashboardProps) {
   const [searchQuery, setSearchQuery] = useState("");
   const [showCreateFolder, setShowCreateFolder] = useState(false);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
+
+  const openSettingsModal = () => setShowSettingsModal(true);
+
+  // The design-system avatar opens the shared Bansify account sheet (switch,
+  // sign out, manage account) — the same one menu every Bansify app shows.
+  // Falls back to the settings surface when no SSO identity is available.
+  const handleAvatarClick = () => {
+    const opened = openDriveAccountMenu({
+      ssoUser: ssoUser ?? null,
+      ssoAccounts,
+      ssoActiveId,
+      authuser,
+      theme,
+      onSwitchSsoAccount,
+      onSignOutSsoSlot,
+      onSignOutAllSso,
+      onUnlinkVault,
+      onOpenSettings: openSettingsModal,
+      onOpenReceiveShare,
+    });
+    if (!opened) setShowSettingsModal(true);
+  };
 
   // Inside the shell the app keeps its own chrome out of the way and lets the shell open
   // settings; every other behaviour is unchanged. The signal is consumed during render
@@ -280,7 +305,7 @@ export function Dashboard(props: DashboardProps) {
         subtitle={activeFolder ? "Folder contents" : "Encrypted cloud files & backups"}
         onBack={activeFolderId !== null ? onBackToRoot : undefined}
         onMenuClick={onOpenNav ?? (() => setShowSettingsModal(true))}
-        onAvatarClick={() => setShowSettingsModal(true)}
+        onAvatarClick={handleAvatarClick}
         userInitial={(ssoUser?.name || userProfile?.firstName || "U").charAt(0).toUpperCase()}
         activeChip={(["all", "folders", "docs", "media", "starred"].includes(selectedCategory) ? selectedCategory : "all") as DriveChipId}
         onChipChange={(chip) => setSelectedCategory(chip)}

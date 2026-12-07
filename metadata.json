@@ -1,6 +1,6 @@
 {
   "name": "Bansify Drive",
-  "description": "Bansify Drive — Infinite, serverless cloud storage powered by Telegram MTProto with Gothwad Account SSO and AES-256-GCM encrypted cross-device session sync.",
+  "description": "Bansify Drive — encrypted cloud storage powered by Telegram MTProto with Bansify Account SSO and AES-256-GCM encrypted cross-device session sync.",
   "permissions": [],
   "capabilities": []
 }
