@@ -82,7 +82,9 @@ function normalizeAccountSummary(
 }
 
 export function extractAuthuserSelector(request: Request): string | null {
-  const headerVal = request.headers.get('X-Gothwad-Authuser')?.trim();
+  const headerVal = (
+    request.headers.get('X-Bansify-Authuser') || request.headers.get('X-Gothwad-Authuser') || ''
+  ).trim();
   if (headerVal && /^[0-5]$/.test(headerVal)) return headerVal;
 
   try {

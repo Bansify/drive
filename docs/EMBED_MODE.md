@@ -33,7 +33,7 @@ So when `embed=1` is present:
 | Detection | `src/lib/embedMode.ts` | reads the `embed` query param, sets `data-embed="true"` on `<html>` |
 | Entry | `src/main.tsx` | calls `applyEmbedMode()` before the first render, so the header never flashes |
 | CSS | `src/index.css` | `[data-embed='true'] [data-browser-chrome] { display: none }` |
-| Markers | `src/ui/BansifyShell.tsx`, `src/App.tsx` | `data-browser-chrome` on the sidebar, the search row and the Header |
+| Markers | `src/components/design/DriveShell.tsx`, `src/components/design/DesignTopBar.tsx`, `src/components/auth/PreAuthScreen.tsx` | `data-browser-chrome` on the desktop sidebar, the search/context top bar and the pre-auth identity header |
 
 ## Rules for future changes
 

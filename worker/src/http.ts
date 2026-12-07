@@ -6,7 +6,7 @@
 
 import type { Env } from './types.ts';
 
-export const UPSTREAM_COOKIE_ALLOWLIST = /^bansify_[a-z_]+=/;
+export const UPSTREAM_COOKIE_ALLOWLIST = /^(gothwad|bansify)_[a-z0-9_]*=/i;
 
 export function getAppDomain(env: Env): string {
   return (env.APP_DOMAIN || 'bansify.com').trim().toLowerCase();
@@ -63,7 +63,7 @@ export function buildCorsHeaders(request: Request, env: Env): Headers {
     headers.set('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
     headers.set(
       'Access-Control-Allow-Headers',
-      'Content-Type, Authorization, X-Gothwad-Refresh, X-Gothwad-Authuser, X-Gothwad-Expect-User',
+      'Content-Type, Authorization, X-Gothwad-Refresh, X-Bansify-Refresh, X-Gothwad-Authuser, X-Bansify-Authuser, X-Gothwad-Expect-User, X-Bansify-Expect-User',
     );
     headers.set('Access-Control-Max-Age', '86400');
   }

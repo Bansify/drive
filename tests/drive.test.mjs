@@ -475,7 +475,7 @@ describe("Gothwad Drive v4.0 Verification Suite", async () => {
     assert.deepEqual(violations, [], `Rule #0 English-only violations:\n${violations.join("\n")}`);
   });
 
-  test("9. Legacy & v4 Signature Compatibility (#GothwadDrive_v1 and #TgCloudDrive_v1)", () => {
+  test("9. Legacy & v4 Signature Compatibility (#BansifyDrive_v1, #GothwadDrive_v1 and #TgCloudDrive_v1)", () => {
     assert.equal(telegramMod.hasDriveSignature("My Cloud Vault\n#GothwadDrive_v1"), true);
     assert.equal(telegramMod.hasDriveSignature("Legacy Drive\n#TgCloudDrive_v1"), true);
     assert.equal(telegramMod.hasDriveSignature("Unrelated Group Chat"), false);

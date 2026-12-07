@@ -1,6 +1,6 @@
-# AGENTS.md — Engineering Rules for `GothwadTech/drive`
+# AGENTS.md — Engineering Rules for `Bansify/drive`
 
-This document defines the mandatory architectural, security, and code-quality standards for every contributor and AI coding agent working on `GothwadTech/drive`.
+This document defines the mandatory architectural, security, and code-quality standards for every contributor and AI coding agent working on `Bansify/drive`.
 
 ---
 
@@ -19,7 +19,7 @@ This document defines the mandatory architectural, security, and code-quality st
 5. **Centralized Domain Branding (`src/config/brand.ts`)**:
    - `APP_DOMAIN = "bansify.com"` in `src/config/brand.ts` is the single source of truth for frontend URLs (`ACCOUNTS_ORIGIN`, `ACCOUNTS_API_ORIGIN`, `DRIVE_ORIGIN`, `ACCOUNT_MENU_SCRIPT_URL`).
 6. **Backward-Compatible Telegram Supergroup Signatures**:
-   - `src/config/telegram.ts` (`hasDriveSignature`) and `src/lib/radar.ts` must always recognize both `#GothwadDrive_v1` and `#TgCloudDrive_v1`.
+   - `src/config/telegram.ts` (`hasDriveSignature`) and `src/lib/radar.ts` must always recognize every supergroup signature ever issued: `#BansifyDrive_v1` (current), `#GothwadDrive_v1` (superseded) and `#TgCloudDrive_v1` (legacy). New groups are stamped with `DRIVE_SIGNATURE` (`#BansifyDrive_v1`); the historical ones must remain readable for 100% backward compatibility.
 
 ---
 

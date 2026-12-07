@@ -1,15 +1,15 @@
 # Security Policy
 
 ## Supported Versions
-Only the latest released major version of TG Cloud Drive is supported for security updates.
+Only the latest released major version of Bansify Drive is supported for security updates.
 
 | Version | Supported |
 | --- | --- |
-| 1.x | Yes |
-| < 1.0 | No |
+| 4.x | Yes |
+| < 4.0 | No |
 
 ## Reporting a Vulnerability
-We take the security of TG Cloud Drive very seriously. Because the client is decentralized and Zero-Knowledge (storing all user session hashes and decryption keys locally within the client browser's IndexedDB and your private metadata DB), vulnerabilities are typically confined to:
+We take the security of Bansify Drive very seriously. Because the client is decentralized and Zero-Knowledge (storing all user session hashes and decryption keys locally within the client browser's IndexedDB and your private metadata DB), vulnerabilities are typically confined to:
 1. Client-side XSS vectors.
 2. In-transit leakage of metadata database credentials.
 

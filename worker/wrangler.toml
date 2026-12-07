@@ -1,3 +1,5 @@
+# Worker config - source of truth for Cloudflare Workers Builds (root directory: worker/).
+# Keep identical to the repo-root wrangler.toml except for the entry path (src/ vs worker/src/).
 name = "drive"
 main = "src/index.ts"
 compatibility_date = "2024-11-01"
