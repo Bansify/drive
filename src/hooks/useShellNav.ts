@@ -4,11 +4,10 @@ interface UseShellNavArgs {
   setShellSection: Dispatch<SetStateAction<string>>;
   setActiveFolderId: Dispatch<SetStateAction<number | null>>;
   setNavOpen: Dispatch<SetStateAction<boolean>>;
-  triggerToast: (message: string, type?: "success" | "error" | "info") => void;
 }
 
 /** Navigation handlers for the Drive shell sidebar/drawer. */
-export function useShellNav({ setShellSection, setActiveFolderId, setNavOpen, triggerToast }: UseShellNavArgs) {
+export function useShellNav({ setShellSection, setActiveFolderId, setNavOpen }: UseShellNavArgs) {
   const handleNavSelect = useCallback(
     (id: string) => {
       setShellSection(id);
@@ -18,13 +17,5 @@ export function useShellNav({ setShellSection, setActiveFolderId, setNavOpen, tr
     [setShellSection, setActiveFolderId, setNavOpen]
   );
 
-  const handleNavUnavailable = useCallback(
-    (label: string) => {
-      setNavOpen(false);
-      triggerToast(`${label} is not available yet — that section needs a backend that does not exist yet.`, "info");
-    },
-    [setNavOpen, triggerToast]
-  );
-
-  return { handleNavSelect, handleNavUnavailable };
+  return { handleNavSelect };
 }

@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { Phone, Lock, Eye, EyeOff, ShieldCheck, ArrowRight, Shield, LogIn } from "lucide-react";
 import type { AuthState, GothwadSsoUser } from "../../types";
 import { buildSsoSignInUrl } from "../../lib/bansifySso";
+import { ACCOUNTS_WEB_ORIGIN } from "../../config/brand";
 
 interface AuthWizardProps {
   state: AuthState;
@@ -132,7 +133,7 @@ export function AuthWizard({
             </div>
           ) : (
             <a
-              href={buildSsoSignInUrl()}
+              href={buildSsoSignInUrl(undefined, { choose: true })}
               className="mt-4 w-full py-2.5 px-4 rounded-xl bg-[var(--bansify-primary)]/10 hover:bg-[var(--bansify-primary)]/20 border border-[var(--bansify-primary)]/30 text-[var(--bansify-primary)] text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer"
             >
               <LogIn size={14} />
@@ -272,13 +273,23 @@ export function AuthWizard({
         <div className="w-full bg-[var(--bansify-surface-container)] border border-[var(--bansify-outline-variant)] rounded-2xl p-5 text-center flex flex-col items-center justify-center mt-5 shadow-sm select-none gap-3.5 transition-colors">
           <p className="text-[10px] text-[var(--bansify-on-surface-variant)] leading-relaxed max-w-[280px] mx-auto">
             By using <span className="font-bold text-[var(--bansify-primary)]">Bansify Drive</span>, you agree to our{" "}
-            <span className="font-bold text-[var(--bansify-primary)] hover:underline cursor-pointer">
+            <a
+              href={`${ACCOUNTS_WEB_ORIGIN}/terms`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-bold text-[var(--bansify-primary)] hover:underline cursor-pointer"
+            >
               Terms of Service
-            </span>{" "}
+            </a>{" "}
             &{" "}
-            <span className="font-bold text-[var(--bansify-primary)] hover:underline cursor-pointer">
+            <a
+              href={`${ACCOUNTS_WEB_ORIGIN}/privacy`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-bold text-[var(--bansify-primary)] hover:underline cursor-pointer"
+            >
               Privacy Policy
-            </span>.
+            </a>.
           </p>
           <div className="w-full h-[1px] bg-[var(--bansify-outline-variant)]" />
           <div className="text-center max-w-[280px] mx-auto">

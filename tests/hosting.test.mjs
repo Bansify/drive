@@ -17,11 +17,14 @@ describe("Pages hosting hygiene & honest marketing copy", () => {
     assert.match(headers, /Cache-Control: public, max-age=0, must-revalidate/);
   });
 
-  test("2. _redirects keeps the SPA fallback in place", () => {
+  test("2. _redirects keeps the OAuth bridge and SPA fallback in place", () => {
     const redirects = read("public/_redirects");
+    assert.match(redirects, /\/oauth\/callback\s+\/oauth\/callback\/index\.html\s+200/);
     assert.match(redirects, /\/s\/\*\s+\/index\.html\s+200/);
     assert.match(redirects, /\/u\/\*\s+\/index\.html\s+200/);
     assert.match(redirects, /\/\*\s+\/index\.html\s+200/);
+    const oauthHtml = read("public/oauth/callback/index.html");
+    assert.match(oauthHtml, /com\.bansify\.drive:\/oauth\/callback/);
   });
 
   test("3. robots.txt allows crawling and references the sitemap", () => {

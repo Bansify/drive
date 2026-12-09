@@ -5,7 +5,7 @@
  */
 
 import type { DriveShareRow, Env } from './types.ts';
-import { resolveBansifySession } from './auth.ts';
+import { requireAuthenticatedSession } from './auth.ts';
 import { generateShareId } from './crypto.ts';
 import {
   errorResponse,
@@ -24,11 +24,10 @@ export async function handleCreateShare(
     return errorResponse(request, env, 'csrf_rejected', 403, [], 'Cross-site request rejected');
   }
 
-  const session = await resolveBansifySession(request, env, fetchImpl);
-  if (session.upstreamStatus === 503) {
-    return errorResponse(request, env, 'accounts_unavailable', 503, session.setCookies);
-  }
-  if (!session.authenticated || !session.user) {
+  const auth = await requireAuthenticatedSession(request, env, fetchImpl, true);
+  if ('response' in auth) return auth.response;
+  const { session } = auth;
+  if (!session.user) {
     return errorResponse(request, env, 'unauthenticated', 401, session.setCookies);
   }
 

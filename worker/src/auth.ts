@@ -19,6 +19,15 @@ import {
   jsonResponse,
   verifyCsrfOrigin,
 } from './http.ts';
+import { resolveBearerSession } from './oauth.ts';
+
+const UPSTREAM_TIMEOUT_MS = 5000;
+
+function warnUpstreamFailure(code: string, res: Response | null): void {
+  const status = res ? String(res.status) : 'none';
+  const contentType = res?.headers.get('content-type') || 'none';
+  console.warn(`drive_accounts_check_failed code=${code} status=${status} content-type=${contentType}`);
+}
 
 function normalizeUserObject(raw: any, appDomain: string): BansifyUser | null {
   if (!raw || typeof raw !== 'object') return null;
@@ -121,11 +130,16 @@ export async function resolveBansifySession(
     };
   }
 
+  if (authHeader && /^bearer\s+/i.test(authHeader)) {
+    return resolveBearerSession(authHeader, env, fetchImpl);
+  }
+
   const upstreamHeaders = new Headers({ Accept: 'application/json' });
   if (cookieHeader) upstreamHeaders.set('Cookie', cookieHeader);
   if (authHeader) upstreamHeaders.set('Authorization', authHeader);
   if (authuserSelector !== null) {
     upstreamHeaders.set('X-Gothwad-Authuser', authuserSelector);
+    upstreamHeaders.set('X-Bansify-Authuser', authuserSelector);
   }
 
   try {
@@ -133,10 +147,12 @@ export async function resolveBansifySession(
       method: 'GET',
       headers: upstreamHeaders,
       redirect: 'manual',
+      signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
     });
 
     const setCookies = extractAllowedSetCookies(res.headers);
     if (res.status >= 300 && res.status < 400) {
+      warnUpstreamFailure('accounts_unexpected_response', res);
       return {
         authenticated: false,
         activeId: null,
@@ -162,6 +178,7 @@ export async function resolveBansifySession(
 
     const contentType = res.headers.get('content-type') || '';
     if (!contentType.includes('application/json')) {
+      warnUpstreamFailure('accounts_unexpected_response', res);
       return {
         authenticated: false,
         activeId: null,
@@ -175,6 +192,7 @@ export async function resolveBansifySession(
 
     const data = (await res.json().catch(() => null)) as Record<string, any> | null;
     if (!data || typeof data !== 'object') {
+      warnUpstreamFailure('accounts_unexpected_response', res);
       return {
         authenticated: false,
         activeId: null,
@@ -187,6 +205,7 @@ export async function resolveBansifySession(
     }
 
     if (res.status >= 500) {
+      warnUpstreamFailure('auth_unavailable', res);
       return {
         authenticated: false,
         activeId: null,
@@ -212,6 +231,7 @@ export async function resolveBansifySession(
 
     const user = normalizeUserObject(data.user, appDomain);
     if (!user) {
+      warnUpstreamFailure('accounts_user_invalid', res);
       return {
         authenticated: false,
         activeId: null,
@@ -219,7 +239,9 @@ export async function resolveBansifySession(
         user: null,
         accounts: [],
         setCookies,
-        upstreamStatus: 401,
+        upstreamStatus: 503,
+        errorCode: 'accounts_user_invalid',
+        errorMessage: 'Signed-in account is missing required identity fields.',
       };
     }
 
@@ -267,8 +289,10 @@ export async function resolveBansifySession(
       accounts,
       setCookies,
       upstreamStatus: 200,
+      source: 'cookie',
     };
   } catch {
+    warnUpstreamFailure('auth_unavailable', null);
     return {
       authenticated: false,
       activeId: null,
@@ -305,14 +329,24 @@ export async function handleMeEndpoint(
       'Too many authentication requests. Please wait a moment and retry.',
     );
   }
+  if (session.upstreamStatus === 403) {
+    return errorResponse(
+      request,
+      env,
+      session.errorCode || 'insufficient_scope',
+      403,
+      session.setCookies,
+      session.errorMessage || 'OAuth token is not authorized for Bansify Drive.',
+    );
+  }
   if (session.upstreamStatus === 503) {
     return errorResponse(
       request,
       env,
-      'accounts_unavailable',
+      session.errorCode || 'accounts_unavailable',
       503,
       session.setCookies,
-      'Authentication service is temporarily unavailable.',
+      session.errorMessage || 'Authentication service is temporarily unavailable.',
     );
   }
 
@@ -329,11 +363,68 @@ export async function handleMeEndpoint(
       appDomain: getAppDomain(env),
       accountsWebOrigin: getAccountsWebOrigin(env),
       accountsApiOrigin: getAccountsApiOrigin(env),
+      signinUrl: `${getAccountsWebOrigin(env)}/signin?choose=1`,
       telegramApi: getTelegramApiConfig(env),
     },
     200,
     session.setCookies,
   );
+}
+
+export async function requireAuthenticatedSession(
+  request: Request,
+  env: Env,
+  fetchImpl: typeof fetch,
+  requireWrite: boolean,
+): Promise<{ session: ResolvedBansifySession } | { response: Response }> {
+  const session = await resolveBansifySession(request, env, fetchImpl);
+  if (session.upstreamStatus === 429) {
+    return { response: errorResponse(request, env, 'rate_limited', 429, session.setCookies) };
+  }
+  if (session.upstreamStatus === 403) {
+    return {
+      response: errorResponse(
+        request,
+        env,
+        session.errorCode || 'insufficient_scope',
+        403,
+        session.setCookies,
+        session.errorMessage,
+      ),
+    };
+  }
+  if (session.upstreamStatus === 503) {
+    return {
+      response: errorResponse(
+        request,
+        env,
+        session.errorCode || 'accounts_unavailable',
+        503,
+        session.setCookies,
+        session.errorMessage,
+      ),
+    };
+  }
+  if (!session.authenticated || !session.user) {
+    return {
+      response: errorResponse(request, env, 'unauthenticated', 401, session.setCookies, 'Please sign in.', {
+        signinUrl: `${getAccountsWebOrigin(env)}/signin?choose=1`,
+      }),
+    };
+  }
+  if (requireWrite && session.source === 'bearer' && !session.scopes?.includes('drive')) {
+    return {
+      response: errorResponse(
+        request,
+        env,
+        'insufficient_scope',
+        403,
+        session.setCookies,
+        'Write access requires the drive scope.',
+      ),
+    };
+  }
+  return { session };
 }
 
 export async function proxyAccountsAuthMutation(
@@ -355,11 +446,12 @@ export async function proxyAccountsAuthMutation(
   const upstreamHeaders = new Headers({
     Accept: 'application/json',
     'Content-Type': 'application/json',
-    Origin: `https://drive.${appDomain}`,
+    Origin: request.headers.get('Origin') || `https://drive.${appDomain}`,
   });
   if (cookieHeader) upstreamHeaders.set('Cookie', cookieHeader);
   if (authuserSelector !== null) {
     upstreamHeaders.set('X-Gothwad-Authuser', authuserSelector);
+    upstreamHeaders.set('X-Bansify-Authuser', authuserSelector);
   }
 
   try {
@@ -368,12 +460,14 @@ export async function proxyAccountsAuthMutation(
       headers: upstreamHeaders,
       body: bodyText || '{}',
       redirect: 'manual',
+      signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
     });
 
     const setCookies = extractAllowedSetCookies(upstreamRes.headers);
     const data = await upstreamRes.json().catch(() => ({ ok: upstreamRes.ok }));
     return jsonResponse(request, env, data, upstreamRes.status, setCookies);
   } catch {
+    warnUpstreamFailure('accounts_unavailable', null);
     return errorResponse(
       request,
       env,

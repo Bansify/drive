@@ -11,15 +11,12 @@ import { useTheme } from "./hooks/useTheme";
 import { useJoinUpdateChannel } from "./hooks/useJoinUpdateChannel";
 import type { DriveFile, TopicFolder, GothwadSsoUser, GothwadAccountItem } from "./types";
 import { ensureBotIsAdmin, DEFAULT_WORKER_URL, BOT_USERNAME } from "./lib/bot";
-import {
-  getCurrentAuthuser, getShareIdFromUrl, unlinkDriveVault,
-  switchSsoAccount, signOutSsoSlot, signOutAllSso, slotUrl,
-} from "./lib/bansifySso";
-
+import { getCurrentAuthuser, getShareIdFromUrl, unlinkDriveVault } from "./lib/bansifySso";
 import { DriveShell } from "./components/design/DriveShell";
 import { UploadFab } from "./components/design/UploadFab";
-import { useShellUpload } from "./hooks/useShellUpload";
+import { resolveUploadTargetFolder, useShellUpload } from "./hooks/useShellUpload";
 import { useShellNav } from "./hooks/useShellNav";
+import { useSsoSessionActions } from "./hooks/useSsoSessionActions";
 
 const Dashboard = lazy(() => import("./components/drive/Dashboard").then((m) => ({ default: m.Dashboard })));
 
@@ -53,6 +50,7 @@ export default function App() {
   const [shellSection, setShellSection] = useState<string>("my-drive");
   const [navOpen, setNavOpen] = useState(false);
   const [settingsSignal, setSettingsSignal] = useState<number>(0);
+  const [createFolderSignal, setCreateFolderSignal] = useState<number>(0);
   const [authuser, setAuthuser] = useState<number>(() => getCurrentAuthuser());
   const [ssoUser, setSsoUser] = useState<GothwadSsoUser | null>(null);
   const [ssoAccounts, setSsoAccounts] = useState<GothwadAccountItem[]>([]);
@@ -130,10 +128,10 @@ export default function App() {
 
   const storageLimitBytes = ssoUser?.storageLimitBytes ?? 15 * 1024 * 1024 * 1024;
   const { uploadInputRef, triggerUpload, handleUploadInput } = useShellUpload({
-    client, driveConfig, activeFolderId, uploadFile, triggerToast,
+    client, driveConfig, activeFolderId, topics, uploadFile, triggerToast,
   });
 
-  const { handleNavSelect, handleNavUnavailable } = useShellNav({ setShellSection, setActiveFolderId, setNavOpen, triggerToast });
+  const { handleNavSelect } = useShellNav({ setShellSection, setActiveFolderId, setNavOpen });
 
   const allFilesList = getAllFiles();
   const totalBytesUsed = useMemo(() => allFilesList.reduce((acc, item) => acc + (item.size || 0), 0), [allFilesList]);
@@ -302,45 +300,39 @@ export default function App() {
     );
   }, [clearCache, resetLocalWorkspace, triggerConfirm, triggerToast]);
 
-  const handleSwitchSsoAccount = useCallback(
-    async (target: GothwadAccountItem) => {
-      const res = await switchSsoAccount({ id: target.id, authuser: target.authuser ?? authuser });
-      if (!res.ok) {
-        triggerToast(res.error || "Could not switch Bansify account.", "error");
-        return;
-      }
-      const nextSlot = target.authuser ?? 0;
-      await disconnectSessionForSwitch(target.id);
-      resetLocalWorkspace();
-      setAuthuser(nextSlot);
-      window.history.replaceState(null, "", slotUrl(nextSlot));
-      retryStartup();
-    },
-    [authuser, disconnectSessionForSwitch, resetLocalWorkspace, retryStartup, triggerToast]
-  );
+  const {
+    redirectingToSso,
+    authReturnError,
+    handleRetrySsoBoot,
+    handleSwitchSsoAccount,
+    handleSignOutSsoSlot: signOutSsoSlotAction,
+    handleSignOutAllSso,
+  } = useSsoSessionActions({
+    startupState,
+    ssoUser,
+    authuser,
+    hasShareLink: Boolean(getShareIdFromUrl()),
+    setAuthuser,
+    setSsoUser,
+    setSsoAccounts,
+    setSsoActiveId,
+    disconnectSessionForSwitch,
+    resetLocalWorkspace,
+    retryStartup,
+    triggerToast,
+  });
 
   const handleSignOutSsoSlot = useCallback(
     async (slotId: string) => {
-      await signOutSsoSlot(slotId);
-      await disconnectSessionForSwitch(null);
-      resetLocalWorkspace();
-      retryStartup();
-    },
-    [disconnectSessionForSwitch, resetLocalWorkspace, retryStartup]
-  );
-
-  const handleSignOutAllSso = useCallback(async () => {
-    await signOutAllSso();
-    await disconnectSessionForSwitch(null);
-    resetLocalWorkspace();
-    setSsoUser(null);
-    setSsoAccounts([]);
-    setSsoActiveId(null);
-    retryStartup();
-  }, [disconnectSessionForSwitch, resetLocalWorkspace, retryStartup]);
+      await signOutSsoSlotAction(slotId);
+    }, [signOutSsoSlotAction]);
 
   if (booting && startupState.phase === "checking_identity") {
     return <LoadingScreen message="Bansify Drive" subtext="Verifying your Bansify identity..." />;
+  }
+
+  if (redirectingToSso) {
+    return <LoadingScreen message="Bansify Drive" subtext="Redirecting to Bansify Accounts..." />;
   }
 
   const showStatusInsteadOfWizard =
@@ -359,13 +351,18 @@ export default function App() {
         theme={theme} setTheme={setTheme}
         onLogout={handleLogout} onClearCache={handleClearCache}
         switchAccount={switchAccount} removeAccount={removeAccount} beginAddAccount={beginAddAccount}
-        retryStartup={retryStartup} importLegacySessionToVault={importLegacySessionToVault}
+        retryStartup={handleRetrySsoBoot} importLegacySessionToVault={importLegacySessionToVault}
         exportLegacySessionBackup={exportLegacySessionBackup}
         forceResetCorruptVaultAndRelink={forceResetCorruptVaultAndRelink}
         setManualRelinkOpen={setManualRelinkOpen}
         startAuth={startAuth} submitOtp={submitOtp} submitPassword={submitPassword}
         onSwitchSsoAccount={handleSwitchSsoAccount} onSignOutSsoSlot={handleSignOutSsoSlot}
         onSignOutAllSso={handleSignOutAllSso} onUnlinkVault={handleUnlinkVault}
+        authReturnError={authReturnError}
+        receiveShareOpen={receiveShareOpen}
+        receiveShareHash={receiveShareHash}
+        workerUrl={workerUrl}
+        onCloseReceiveShare={() => { setReceiveShareOpen(false); setReceiveShareHash(""); }}
       />
     );
   }
@@ -381,13 +378,15 @@ export default function App() {
         <DriveShell
           activeNav={shellSection}
           onNavSelect={handleNavSelect}
-          onNavUnavailable={handleNavUnavailable}
           onUpload={triggerUpload}
+          onCreateFolder={() => setCreateFolderSignal((n) => n + 1)}
+          onOpenReceiveShare={() => { setReceiveShareHash(""); setReceiveShareOpen(true); }}
           onOpenSettings={() => setSettingsSignal((n) => n + 1)}
           open={navOpen}
           onClose={() => setNavOpen(false)}
           userName={ssoUser?.name || userProfile?.firstName || userProfile?.username || "You"}
           userEmail={ssoUser?.email}
+          userAvatarUrl={ssoUser?.avatarUrl || userProfile?.avatarUrl}
           userInitial={(ssoUser?.name || userProfile?.firstName || userProfile?.username || "U").charAt(0).toUpperCase()}
           usedBytes={totalBytesUsed}
           limitBytes={storageLimitBytes}
@@ -395,6 +394,7 @@ export default function App() {
         <Dashboard
           embedded
           settingsSignal={settingsSignal}
+          createFolderSignal={createFolderSignal}
           onOpenNav={() => setNavOpen(true)}
           shellSection={shellSection}
           storageUsedBytes={totalBytesUsed}
@@ -414,8 +414,12 @@ export default function App() {
             });
           }}
           onFileDrop={async (dropped) => {
-            if (!client || !driveConfig || activeFolderId === null) return;
-            await Promise.allSettled(dropped.map((f) => uploadFile(client, driveConfig, activeFolderId, f)));
+            if (!client || !driveConfig || dropped.length === 0) return;
+            const target = resolveUploadTargetFolder(activeFolderId, topics);
+            const results = await Promise.allSettled(dropped.map((f) => uploadFile(client, driveConfig, target.id, f)));
+            const failed = results.filter((r) => r.status === "rejected").length;
+            if (failed > 0) triggerToast(`${failed} of ${dropped.length} upload(s) failed.`, "error");
+            else triggerToast(`Uploaded ${dropped.length} file${dropped.length === 1 ? "" : "s"} to ${target.title}.`, "success");
           }}
           onDownload={async (file) => { if (client && driveConfig) await downloadFile(client, driveConfig, file); }}
           onDownloadFilesBatch={(batch) => downloadFilesBatch(client!, driveConfig!, batch)}
@@ -435,7 +439,7 @@ export default function App() {
           onSwitchAccount={async (uid) => { await switchAccount(uid); setActiveFolderId(null); closePreviewState(); resetDrive(); resetFiles(); }}
           onRemoveAccount={removeAccount} activeFolderId={activeFolderId}
           filterTopics={filterTopics} filterFiles={filterFiles} onPreview={handlePreview}
-          allFiles={allFilesList} recentFiles={getRecentFiles(6)}
+          allFiles={allFilesList} recentFiles={getRecentFiles(12)}
           onDeleteFilesBatch={(filesToDel) => deleteFilesBatch(client!, driveConfig!, filesToDel)}
           theme={theme} setTheme={setTheme}
           onJoinUpdateChannel={handleJoinUpdateChannel} joiningChannel={joiningChannel}

@@ -21,6 +21,7 @@ interface DesignTopBarProps {
   onBack?: () => void;
   onMenuClick: () => void;
   onAvatarClick: () => void;
+  userAvatarUrl?: string | null;
   userInitial: string;
   activeChip: DriveChipId;
   onChipChange: (chip: DriveChipId) => void;
@@ -34,7 +35,10 @@ interface DesignTopBarProps {
  * page context bar (cloud badge + title + layout toggle) and filter chips.
  */
 export function DesignTopBar(props: DesignTopBarProps) {
-  const { searchQuery, onSearchChange, title, subtitle, onBack, onMenuClick, onAvatarClick, userInitial, activeChip, onChipChange, showChips = true } = props;
+  const {
+    searchQuery, onSearchChange, title, subtitle, onBack, onMenuClick,
+    onAvatarClick, userAvatarUrl, userInitial, activeChip, onChipChange, showChips = true,
+  } = props;
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [searchFocused, setSearchFocused] = useState(false);
 
@@ -81,9 +85,13 @@ export function DesignTopBar(props: DesignTopBarProps) {
               <span className="material-symbols-outlined icon-md">close</span>
             </button>
           )}
-          <button type="button" onClick={onAvatarClick} aria-label="Account and settings" className="relative inline-flex items-center justify-center w-10 h-10 shrink-0 hover:opacity-90 transition-opacity duration-[120ms]">
+          <button type="button" onClick={onAvatarClick} aria-label="Account and settings" className="relative inline-flex items-center justify-center w-10 h-10 shrink-0 hover:opacity-90 transition-opacity duration-[120ms] cursor-pointer">
             <ScallopBadge pastel="primary" size={36}>
-              <span className="bd-font-body text-[12px] font-semibold">{userInitial}</span>
+              {userAvatarUrl ? (
+                <img src={userAvatarUrl} alt="" referrerPolicy="no-referrer" className="w-full h-full object-cover rounded-full" />
+              ) : (
+                <span className="bd-font-body text-[12px] font-semibold">{userInitial}</span>
+              )}
             </ScallopBadge>
           </button>
         </form>

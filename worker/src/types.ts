@@ -19,6 +19,7 @@ export interface D1Database {
 
 export interface Env {
   DB: D1Database;
+  ENVIRONMENT?: string;
   APP_DOMAIN?: string;
   ACCOUNTS_API_URL?: string;
   ACCOUNTS_WEB_URL?: string;
@@ -69,6 +70,10 @@ export interface ResolvedBansifySession {
   accounts: GothwadAccountSummary[];
   setCookies: string[];
   upstreamStatus: number;
+  source?: 'cookie' | 'bearer';
+  errorCode?: string;
+  errorMessage?: string;
+  scopes?: string[];
 }
 
 export interface DriveVaultRow {
