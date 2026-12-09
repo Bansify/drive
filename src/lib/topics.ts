@@ -1,6 +1,11 @@
 import { TelegramClient } from "@mtcute/web";
 import { Long } from "@mtcute/core";
 import type { TopicFolder, DriveConfig } from "../types";
+import {
+  DriveGroupMissingError,
+  extractTelegramErrorText,
+  isDriveGroupMissingError,
+} from "./driveErrors";
 
 function getBareChannelId(idInput: string | number): number {
   const idStr = String(idInput);
@@ -16,9 +21,13 @@ export async function getTopics(
   config: DriveConfig
 ): Promise<TopicFolder[]> {
   let resolvedPeer: any = null;
+  let lastGroupMissingError: unknown = null;
   try {
     resolvedPeer = await client.resolvePeer(Number(config.chatId));
   } catch (peerErr) {
+    if (isDriveGroupMissingError(peerErr)) {
+      lastGroupMissingError = peerErr;
+    }
     console.warn("[getTopics] Could not resolve peer:", peerErr);
   }
 
@@ -36,6 +45,9 @@ export async function getTopics(
     }
     return topics;
   } catch (err) {
+    if (isDriveGroupMissingError(err)) {
+      lastGroupMissingError = err;
+    }
     console.warn("High-level getForumTopics failed, using raw RPC fallback:", err);
   }
 
@@ -77,6 +89,9 @@ export async function getTopics(
             attempts++;
             continue;
           }
+          if (isDriveGroupMissingError(e)) {
+            throw new DriveGroupMissingError(extractTelegramErrorText(e), config.chatId, e);
+          }
           console.warn("[getTopics] Raw RPC failed:", e);
           break;
         }
@@ -116,7 +131,20 @@ export async function getTopics(
       return allTopics;
     }
   } catch (rawErr) {
+    if (rawErr instanceof DriveGroupMissingError || isDriveGroupMissingError(rawErr)) {
+      throw rawErr instanceof DriveGroupMissingError
+        ? rawErr
+        : new DriveGroupMissingError(extractTelegramErrorText(rawErr), config.chatId, rawErr);
+    }
     console.error("Failed to load topics via raw RPC:", rawErr);
+  }
+
+  if (lastGroupMissingError) {
+    throw new DriveGroupMissingError(
+      extractTelegramErrorText(lastGroupMissingError),
+      config.chatId,
+      lastGroupMissingError
+    );
   }
 
   return [];
@@ -144,6 +172,9 @@ export async function createTopic(
       messageCount: 0,
     };
   } catch (err) {
+    if (isDriveGroupMissingError(err)) {
+      throw new DriveGroupMissingError(extractTelegramErrorText(err), config.chatId, err);
+    }
     console.error("Failed to create topic:", err);
     return null;
   }
@@ -164,6 +195,9 @@ export async function renameTopic(
     });
     return true;
   } catch (err) {
+    if (isDriveGroupMissingError(err)) {
+      throw new DriveGroupMissingError(extractTelegramErrorText(err), config.chatId, err);
+    }
     console.error("Failed to rename topic:", err);
     return false;
   }
@@ -182,6 +216,9 @@ export async function deleteTopic(
     await client.deleteForumTopicHistory(peer as any, topicId);
     return true;
   } catch (err) {
+    if (isDriveGroupMissingError(err)) {
+      throw new DriveGroupMissingError(extractTelegramErrorText(err), config.chatId, err);
+    }
     console.error("Failed to delete topic:", err);
     return false;
   }

@@ -15,8 +15,32 @@ import {
   ensureDriveForumEnabled,
   createDriveGroup,
 } from "./radarSetup";
+import { extractTelegramErrorText, isDriveGroupMissingError } from "./driveErrors";
 
 export { ensureDriveForumEnabled, createDriveGroup };
+
+export type DriveGroupHealthResult =
+  | { status: "valid"; config: DriveConfig }
+  | { status: "missing"; reason: string }
+  | { status: "transient_error"; reason: string };
+
+export function clearCachedDriveConfig(userId?: string): void {
+  try {
+    if (typeof localStorage === "undefined") return;
+    localStorage.removeItem(LS_DRIVE);
+    if (userId && userId !== "default") {
+      localStorage.removeItem(`${LS_DRIVE}_${userId}`);
+    } else {
+      Object.keys(localStorage).forEach((key) => {
+        if (key.startsWith(`${LS_DRIVE}_`)) {
+          localStorage.removeItem(key);
+        }
+      });
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
 
 /** Explicit Blacklist numeric IDs provided in user screenshots */
 const EXCLUDED_CHAT_IDS = new Set([
@@ -26,81 +50,123 @@ const EXCLUDED_CHAT_IDS = new Set([
   "-1003886546063",
 ]);
 
-async function verifyDriveGroup(
+export async function checkDriveGroupHealth(
   client: TelegramClient,
   config: DriveConfig
-): Promise<DriveConfig | null> {
-  if (!config || !config.chatId) return null;
+): Promise<DriveGroupHealthResult> {
+  if (!config || !config.chatId) {
+    return { status: "missing", reason: "MISSING_DRIVE_CONFIG" };
+  }
   const bareIdStr = String(getBareChannelId(config.chatId));
   const markedIdStr = getMarkedChannelId(config.chatId);
 
   if (EXCLUDED_CHAT_IDS.has(bareIdStr) || EXCLUDED_CHAT_IDS.has(markedIdStr)) {
     console.warn(`[radar] Explicitly blacklisted chat ID ${config.chatId}. Invalidating cache.`);
-    return null;
+    return { status: "missing", reason: "BLACKLISTED_CHAT_ID" };
   }
 
   const markedIdNum = Number(markedIdStr);
+  if (!Number.isFinite(markedIdNum)) {
+    return { status: "missing", reason: "CHAT_ID_INVALID" };
+  }
 
-  try {
-    const fullChat: any = await client.getFullChat(markedIdNum);
-    if (fullChat) {
-      const bio = fullChat.bio || "";
-      const titleLower = (fullChat.title || config.chatTitle || "").toLowerCase();
+  let primaryError: unknown = null;
 
-      if (fullChat.isBroadcast && !fullChat.isForum && !fullChat.isMegagroup) {
-        if (!titleLower.includes("drive") && !hasDriveSignature(bio)) {
-          console.warn("[radar] Cached chat is a 1-way broadcast channel. Invalidating cache.");
-          return null;
+  if (typeof (client as any).getFullChat === "function") {
+    try {
+      const fullChat: any = await client.getFullChat(markedIdNum);
+      if (fullChat) {
+        if (fullChat.left || fullChat.raw?.left || fullChat.raw?.kicked || fullChat.raw?.deactivated) {
+          return { status: "missing", reason: "CHAT_NOT_ACCESSIBLE" };
         }
-      }
+        const bio = fullChat.bio || "";
+        const titleLower = (fullChat.title || config.chatTitle || "").toLowerCase();
 
-      const validTitleKeywords = [
-        "bansify drive", "bansifydrive", "bansify", "clash drive",
-        "tg cloud drive", "clashdrive", "tg cloud", "drive", "cloud", "vault",
-      ];
-      const isTitleValid = validTitleKeywords.some((kw) => titleLower.includes(kw));
+        if (fullChat.isBroadcast && !fullChat.isForum && !fullChat.isMegagroup) {
+          if (!titleLower.includes("drive") && !hasDriveSignature(bio)) {
+            console.warn("[radar] Cached chat is a 1-way broadcast channel. Invalidating cache.");
+            return { status: "missing", reason: "INVALID_DRIVE_GROUP" };
+          }
+        }
 
-      if (!isTitleValid && !hasDriveSignature(bio)) {
-        console.warn(`[radar] Cached chat "${titleLower}" lacks valid title and signature. Invalidating cache.`);
-        return null;
-      }
+        const validTitleKeywords = [
+          "bansify drive", "bansifydrive", "bansify", "clash drive",
+          "tg cloud drive", "clashdrive", "tg cloud", "drive", "cloud", "vault",
+        ];
+        const isTitleValid = validTitleKeywords.some((kw) => titleLower.includes(kw));
 
-      if (!hasDriveSignature(bio)) {
-        await stampDriveSignature(client, config.chatId, config.accessHash, bio);
+        if (!isTitleValid && !hasDriveSignature(bio)) {
+          console.warn(`[radar] Cached chat "${titleLower}" lacks valid title and signature. Invalidating cache.`);
+          return { status: "missing", reason: "INVALID_DRIVE_GROUP" };
+        }
+
+        if (!hasDriveSignature(bio)) {
+          await stampDriveSignature(client, config.chatId, config.accessHash, bio);
+        }
+        const refreshed = await refreshDriveAccessHash(client, {
+          ...config,
+          chatId: markedIdStr,
+          chatTitle: fullChat.title || config.chatTitle,
+        });
+        return { status: "valid", config: refreshed };
       }
-      return refreshDriveAccessHash(client, {
-        ...config,
-        chatId: markedIdStr,
-        chatTitle: fullChat.title || config.chatTitle,
+    } catch (err) {
+      primaryError = err;
+      console.warn("verifyDriveGroup getFullChat failed:", err);
+    }
+  }
+
+  if (typeof (client as any).call === "function") {
+    try {
+      const bareId = getBareChannelId(config.chatId);
+      const channelInput = {
+        _: "inputChannel" as const,
+        channelId: bareId,
+        accessHash: Long.fromString(config.accessHash || "0"),
+      };
+      const full: any = await client.call({
+        _: "channels.getFullChannel",
+        channel: channelInput,
       });
-    }
-  } catch (err) {
-    console.warn("verifyDriveGroup getFullChat failed:", err);
-  }
-
-  try {
-    const bareId = getBareChannelId(config.chatId);
-    const channelInput = {
-      _: "inputChannel" as const,
-      channelId: bareId,
-      accessHash: Long.fromString(config.accessHash || "0"),
-    };
-    const full: any = await client.call({
-      _: "channels.getFullChannel",
-      channel: channelInput,
-    });
-    if (full && full.fullChat) {
-      const about = full.fullChat.about ?? "";
-      if (!hasDriveSignature(about)) {
-        await stampDriveSignature(client, config.chatId, config.accessHash, about);
+      const channelMeta = Array.isArray(full?.chats) ? full.chats[0] : null;
+      if (channelMeta?.left || channelMeta?.kicked || channelMeta?.deactivated) {
+        return { status: "missing", reason: "CHAT_NOT_ACCESSIBLE" };
       }
-      return refreshDriveAccessHash(client, { ...config, chatId: markedIdStr });
+      if (full && full.fullChat) {
+        const about = full.fullChat.about ?? "";
+        if (!hasDriveSignature(about)) {
+          await stampDriveSignature(client, config.chatId, config.accessHash, about);
+        }
+        const refreshed = await refreshDriveAccessHash(client, { ...config, chatId: markedIdStr });
+        return { status: "valid", config: refreshed };
+      }
+    } catch (err) {
+      console.warn("verifyDriveGroup fallback failed:", err);
+      const combinedReason = extractTelegramErrorText(err) || extractTelegramErrorText(primaryError) || "UNKNOWN_ERROR";
+      if (isDriveGroupMissingError(err) || isDriveGroupMissingError(primaryError)) {
+        return { status: "missing", reason: combinedReason };
+      }
+      return { status: "transient_error", reason: combinedReason };
     }
-  } catch (err) {
-    console.warn("verifyDriveGroup fallback failed:", err);
   }
 
-  return null;
+  if (primaryError) {
+    const reason = extractTelegramErrorText(primaryError) || "UNKNOWN_ERROR";
+    if (isDriveGroupMissingError(primaryError)) {
+      return { status: "missing", reason };
+    }
+    return { status: "transient_error", reason };
+  }
+
+  return { status: "missing", reason: "CHANNEL_INVALID" };
+}
+
+export async function verifyDriveGroup(
+  client: TelegramClient,
+  config: DriveConfig
+): Promise<DriveConfig | null> {
+  const health = await checkDriveGroupHealth(client, config);
+  return health.status === "valid" ? health.config : null;
 }
 
 /**
@@ -108,8 +174,11 @@ async function verifyDriveGroup(
  * Recognizes `#BansifyDrive_v1`, `#GothwadDrive_v1` and `#TgCloudDrive_v1` signatures.
  */
 export async function scanForDriveGroup(
-  client: TelegramClient
+  client: TelegramClient,
+  options?: { excludeChatId?: string | number }
 ): Promise<DriveConfig | null> {
+  const excludedBare = options?.excludeChatId !== undefined ? String(getBareChannelId(options.excludeChatId)) : null;
+  const excludedMarked = options?.excludeChatId !== undefined ? getMarkedChannelId(options.excludeChatId) : null;
   let userId = "default";
   try {
     const me = await client.getMe();
@@ -120,29 +189,39 @@ export async function scanForDriveGroup(
   const userDriveKey = `${LS_DRIVE}_${userId}`;
 
   const cached =
-    userId !== "default"
-      ? localStorage.getItem(userDriveKey)
-      : localStorage.getItem(LS_DRIVE);
+    typeof localStorage !== "undefined"
+      ? (userId !== "default"
+          ? localStorage.getItem(userDriveKey)
+          : localStorage.getItem(LS_DRIVE))
+      : null;
   if (cached) {
     try {
       const parsed = JSON.parse(cached) as DriveConfig;
       if (parsed && parsed.chatId) {
         const bareIdStr = String(getBareChannelId(parsed.chatId));
         const markedIdStr = getMarkedChannelId(parsed.chatId);
-        if (EXCLUDED_CHAT_IDS.has(bareIdStr) || EXCLUDED_CHAT_IDS.has(markedIdStr)) {
-          localStorage.removeItem(userDriveKey);
-          localStorage.removeItem(LS_DRIVE);
+        const isExcluded =
+          EXCLUDED_CHAT_IDS.has(bareIdStr) ||
+          EXCLUDED_CHAT_IDS.has(markedIdStr) ||
+          bareIdStr === excludedBare ||
+          markedIdStr === excludedMarked;
+        if (isExcluded) {
+          clearCachedDriveConfig(userId);
         } else {
           const verified = await verifyDriveGroup(client, parsed);
           if (verified) {
-            localStorage.setItem(userDriveKey, JSON.stringify(verified));
+            try {
+              localStorage.setItem(userDriveKey, JSON.stringify(verified));
+            } catch {
+              // ignore storage quota errors
+            }
             return verified;
           }
+          clearCachedDriveConfig(userId);
         }
       }
     } catch {
-      localStorage.removeItem(userDriveKey);
-      localStorage.removeItem(LS_DRIVE);
+      clearCachedDriveConfig(userId);
     }
   }
 
@@ -174,7 +253,12 @@ export async function scanForDriveGroup(
 
     const bareIdStr = String(getBareChannelId(chat.id));
     const markedIdStr = getMarkedChannelId(chat.id);
-    if (EXCLUDED_CHAT_IDS.has(bareIdStr) || EXCLUDED_CHAT_IDS.has(markedIdStr)) {
+    if (
+      EXCLUDED_CHAT_IDS.has(bareIdStr) ||
+      EXCLUDED_CHAT_IDS.has(markedIdStr) ||
+      bareIdStr === excludedBare ||
+      markedIdStr === excludedMarked
+    ) {
       continue;
     }
 
@@ -368,7 +452,13 @@ export async function scanForDriveGroup(
     if (!bestCandidate.hasSignature) {
       await stampDriveSignature(client, best.chatId, best.accessHash);
     }
-    localStorage.setItem(userDriveKey, JSON.stringify(best));
+    try {
+      if (typeof localStorage !== "undefined") {
+        localStorage.setItem(userDriveKey, JSON.stringify(best));
+      }
+    } catch {
+      // ignore storage quota errors
+    }
     return best;
   }
 
