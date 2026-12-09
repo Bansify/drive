@@ -1,5 +1,6 @@
 import type { TelegramClient } from "@mtcute/web";
 import type { DriveConfig, TopicFolder, UploadProgress } from "../types";
+import type { UploadFileOptions } from "./uploader";
 import { ensureConnected } from "./client";
 import {
   clearCachedDriveConfig,
@@ -266,6 +267,7 @@ export interface UploadWithRecoveryParams {
   signal?: AbortSignal;
   onProgress: (p: UploadProgress) => void;
   onResetForRecovery?: () => void;
+  uploadOptions?: UploadFileOptions;
   uploadFn: (
     client: TelegramClient,
     config: DriveConfig,
@@ -273,7 +275,8 @@ export interface UploadWithRecoveryParams {
     file: File,
     onProgress?: (p: UploadProgress) => void,
     fileId?: string,
-    signal?: AbortSignal
+    signal?: AbortSignal,
+    options?: UploadFileOptions
   ) => Promise<void>;
   recoverDrive?: (
     client: TelegramClient,
@@ -293,12 +296,13 @@ export async function executeUploadWithRecovery({
   signal,
   onProgress,
   onResetForRecovery,
+  uploadOptions,
   uploadFn,
   recoverDrive,
   createTopicFn = createTopic,
 }: UploadWithRecoveryParams): Promise<{ config: DriveConfig; topicId: number; recovered: boolean }> {
   try {
-    await uploadFn(client, config, topicId, file, onProgress, fileId, signal);
+    await uploadFn(client, config, topicId, file, onProgress, fileId, signal, uploadOptions);
     return { config, topicId, recovered: false };
   } catch (err) {
     if (signal?.aborted || isAbortError(err)) {
@@ -314,7 +318,7 @@ export async function executeUploadWithRecovery({
         if (recreated) fallbackTopicId = recreated.id;
       }
       if (signal?.aborted) throw new DOMException("Upload cancelled", "AbortError");
-      await uploadFn(client, config, fallbackTopicId, file, onProgress, fileId, signal);
+      await uploadFn(client, config, fallbackTopicId, file, onProgress, fileId, signal, uploadOptions);
       return { config, topicId: fallbackTopicId, recovered: fallbackTopicId !== topicId };
     }
 
@@ -335,7 +339,7 @@ export async function executeUploadWithRecovery({
     }
 
     const nextTopicId = resolveTargetTopicId(recovered.topics, topicTitle, 1);
-    await uploadFn(client, recovered.config, nextTopicId, file, onProgress, fileId, signal);
+    await uploadFn(client, recovered.config, nextTopicId, file, onProgress, fileId, signal, uploadOptions);
     return { config: recovered.config, topicId: nextTopicId, recovered: true };
   }
 }

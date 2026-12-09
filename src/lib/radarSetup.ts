@@ -7,19 +7,58 @@ import {
   hasDriveSignature,
 } from "../config/telegram";
 import type { DriveConfig } from "../types";
+import {
+  getBareChannelId,
+  getMarkedChannelId,
+  accessHashString,
+} from "./telegramPeer";
 
-export function getBareChannelId(idInput: string | number): number {
-  const idStr = String(idInput);
-  return Number(idStr.replace(/^-100/, "").replace(/^-/, ""));
+export { getBareChannelId, getMarkedChannelId, accessHashString };
+
+const LS_EXCLUDED_CHATS = "tgcd_excluded_chat_ids";
+const DEFAULT_EXCLUDED_CHAT_IDS = [
+  "378392372",
+  "-100378392372",
+  "3886546063",
+  "-1003886546063",
+];
+
+export function getExcludedChatIdSet(): Set<string> {
+  const set = new Set(DEFAULT_EXCLUDED_CHAT_IDS);
+  try {
+    if (typeof localStorage !== "undefined") {
+      const raw = localStorage.getItem(LS_EXCLUDED_CHATS);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          for (const id of parsed) {
+            if (typeof id === "string" || typeof id === "number") {
+              set.add(String(getBareChannelId(id)));
+              set.add(getMarkedChannelId(id));
+            }
+          }
+        }
+      }
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return set;
 }
 
-export function getMarkedChannelId(idInput: string | number): string {
-  const bare = getBareChannelId(idInput);
-  return `-100${bare}`;
-}
-
-export function accessHashString(value: unknown): string {
-  return value == null ? "0" : String(value);
+export function addExcludedChatId(chatId: string | number): void {
+  try {
+    if (typeof localStorage === "undefined") return;
+    const raw = localStorage.getItem(LS_EXCLUDED_CHATS);
+    const list: string[] = raw ? JSON.parse(raw) : [];
+    const marked = getMarkedChannelId(chatId);
+    if (!list.includes(marked)) {
+      list.push(marked);
+      localStorage.setItem(LS_EXCLUDED_CHATS, JSON.stringify(list.slice(-20)));
+    }
+  } catch {
+    // ignore storage errors
+  }
 }
 
 export async function refreshDriveAccessHash(

@@ -125,3 +125,66 @@ export function withBoundedTimeout<T>(
     );
   });
 }
+
+export async function fetchTelegramAvatarBlobUrl(client: any, me: any): Promise<string | null> {
+  if (!me?.photo?.big) return null;
+  try {
+    const buffer = await withBoundedTimeout<any>(
+      client.downloadAsBuffer(me.photo.big),
+      AVATAR_TIMEOUT_MS,
+      "Avatar download timed out"
+    );
+    if (!buffer || buffer.length === 0) return null;
+    return URL.createObjectURL(new Blob([new Uint8Array(buffer)], { type: "image/jpeg" }));
+  } catch {
+    return null;
+  }
+}
+
+export function scrubLocalStorageAuthKeys(): void {
+  const keysToRemove: string[] = [];
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (k && (k.startsWith("tgcd_") || k.startsWith("tg_") || k === "bansify_drive_session")) {
+      keysToRemove.push(k);
+    }
+  }
+  keysToRemove.forEach((k) => {
+    if (k !== "tgcd_grid_box_size") localStorage.removeItem(k);
+  });
+}
+
+export function buildSavedAccountsList(
+  profile: UserProfile,
+  session: string,
+  ownerId: string | null,
+  setMem: (s: string) => void
+): SavedAccount[] | null {
+  const current = readAccounts(ownerId);
+  const existing = current.find((account) => account.userId === profile.id);
+  const { apiId, apiHash } = resolveCreds(existing);
+  const memKey = scopedMemoryKey(profile.id, ownerId);
+  const validSession = session && session.length > 10 ? session : memoryAccountSessions.get(memKey) || existing?.session || "";
+  if (!validSession || validSession.length < 10) return null;
+
+  memoryAccountSessions.set(memKey, validSession);
+  setMem(validSession);
+  const saved: SavedAccount = {
+    userId: profile.id,
+    session: "",
+    username: profile.username,
+    idName: profileName(profile),
+    apiHash,
+    apiId,
+    avatarUrl: profile.avatarUrl || existing?.avatarUrl || null,
+    updatedAt: Date.now(),
+  };
+  const next = [saved, ...current.filter((account) => account.userId !== saved.userId)].slice(0, 3);
+  writeAccounts(next, ownerId);
+  try {
+    localStorage.setItem(scopedStorageKey(LS_ACTIVE_ACCOUNT_PREFIX, ownerId), saved.userId);
+  } catch {
+    // ignore
+  }
+  return next;
+}

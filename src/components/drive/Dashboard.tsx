@@ -1,34 +1,36 @@
-import { useState, useRef, useEffect } from "react";
-import type { DriveFile } from "../../types";
+import { useState, useRef, useEffect, useMemo } from "react";
+import type { DriveFile, TopicFolder } from "../../types";
 import { FileGrid } from "./FileGrid";
 import { UploadZone } from "./UploadZone";
-import { CreateFolderModal } from "./CreateFolderModal";
-import { MoveCopyModal } from "./MoveCopyModal";
-import { FileInfoModal } from "./FileInfoModal";
-import { SettingsModal } from "./SettingsModal";
 import { FloatingTransferWidget } from "./FloatingTransferWidget";
+import { DashboardModals } from "./DashboardModals";
 import { DesignTopBar, type DriveChipId } from "../design/DesignTopBar";
 import { DesignHome } from "../design/DesignHome";
 import { openDriveAccountMenu } from "../../lib/driveAccountMenu";
+import { extractDroppedFileEntries } from "../../lib/folderDrop";
+import { filterAndSortDashboardFiles } from "../../lib/dashboardFilter";
+import { useDashboardShortcuts } from "../../hooks/useDashboardShortcuts";
+import { useDashboardSelectionAndBatch } from "../../hooks/useDashboardSelectionAndBatch";
 import {
   type DashboardProps,
   FolderFilterSortBar,
   FloatingSelectionDock,
-  RecentUploadContextMenu,
 } from "./DashboardOverlays";
 
 export function Dashboard(props: DashboardProps) {
   const {
     client, driveConfig, topics, files, loadingFiles, uploads, downloadProgress,
     onFolderClick, onBackToRoot, onCreateFolder, onRenameFolder, onDeleteFolder,
-    onFileDrop, onDownload, onDownloadFilesBatch, onCancelUpload, onCancelDownload,
+    onCustomizeFolder, onDropFilesToFolder, onMoveFileIdsToFolder, onRefreshFolder,
+    onFileDrop, onDownload, onDownloadFilesBatch, onCancelUpload,
+    onPauseUpload, onResumeUpload, onRetryUpload, onDismissUpload, onCancelDownload,
     onRenameFile, onDeleteFile, onMoveFile, onCopyFile, onLogout, userProfile,
     accounts, activeAccountId, onAddAccount, onSwitchAccount, onRemoveAccount,
     activeFolderId, filterTopics, filterFiles, onPreview, allFiles, recentFiles,
     onDeleteFilesBatch, theme, setTheme,
     onJoinUpdateChannel, joiningChannel = false, onClearCache, triggerConfirm,
-    triggerToast, favouriteChunks = new Set(), onToggleLike, onShare,
-    fileSharingEnabled, onToggleFileSharing, onOpenReceiveShare, ssoUser,
+    triggerToast, favouriteChunks = new Set(), onToggleLike, onShare, onShareFilesBatch,
+    fileSharingEnabled, onToggleFileSharing, onOpenReceiveShare, onUploadClick, ssoUser,
     ssoAccounts = [], ssoActiveId = null, authuser = 0,
     onSwitchSsoAccount, onSignOutSsoSlot, onSignOutAllSso, onUnlinkVault,
     embedded = false, settingsSignal = 0, createFolderSignal = 0, onOpenNav,
@@ -38,6 +40,15 @@ export function Dashboard(props: DashboardProps) {
   const [searchQuery, setSearchQuery] = useState("");
   const [showCreateFolder, setShowCreateFolder] = useState(false);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
+  const [showCommandPalette, setShowCommandPalette] = useState(false);
+  const [customizingFolder, setCustomizingFolder] = useState<TopicFolder | null>(null);
+  const [viewMode, setViewMode] = useState<"grid" | "list">(() => {
+    return localStorage.getItem("tgcd_view_mode") === "list" ? "list" : "grid";
+  });
+  const handleViewModeChange = (mode: "grid" | "list") => {
+    setViewMode(mode);
+    localStorage.setItem("tgcd_view_mode", mode);
+  };
 
   const openSettingsModal = () => setShowSettingsModal(true);
 
@@ -137,112 +148,56 @@ export function Dashboard(props: DashboardProps) {
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  const [selectionState, setSelectionState] = useState<{
-    folderId: number | null;
-    ids: Set<number>;
-  }>({ folderId: activeFolderId, ids: new Set() });
-  const selectedFileIds =
-    selectionState.folderId === activeFolderId ? selectionState.ids : new Set<number>();
+  const foldersById = useMemo(() => {
+    const map = new Map<number, TopicFolder>();
+    for (const topic of topics) map.set(topic.id, topic);
+    return map;
+  }, [topics]);
+
+  const activeFolder = topics.find((t) => t.id === activeFolderId) ?? null;
+  const displayedTopics = searchQuery ? filterTopics(searchQuery) : topics;
+  const matchingFiles = searchQuery ? filterFiles(searchQuery, foldersById) : [];
+  const baseFiles = searchQuery ? filterFiles(searchQuery, foldersById) : files;
+  const displayedFiles = filterAndSortDashboardFiles(
+    baseFiles,
+    selectedCategory,
+    favouriteChunks,
+    sortBy,
+    sortOrder
+  );
+
+  const {
+    selectedFileIds,
+    selectedFiles,
+    handleToggleSelect,
+    handleToggleSelectAll,
+    clearSelection,
+    handleBatchDelete,
+    handleBatchDownload,
+  } = useDashboardSelectionAndBatch({
+    activeFolderId,
+    files,
+    allFiles,
+    displayedFiles,
+    matchingFiles,
+    onDownload,
+    onDownloadFilesBatch,
+    onDeleteFilesBatch,
+    triggerConfirm,
+    triggerToast,
+  });
+
+  useDashboardShortcuts({
+    activeFolderId,
+    hasSelection: selectedFileIds.size > 0,
+    onSelectAll: handleToggleSelectAll,
+    onClearSelection: clearSelection,
+    onOpenCommandPalette: () => setShowCommandPalette(true),
+  });
 
   const mainRef = useRef<HTMLElement | null>(null);
   const dragCounter = useRef(0);
   const [isDraggingPage, setIsDraggingPage] = useState(false);
-
-  const handleToggleSelect = (id: number) => {
-    setSelectionState((prevState) => {
-      const prev = prevState.folderId === activeFolderId ? prevState.ids : new Set<number>();
-      const copy = new Set(prev);
-      if (copy.has(id)) copy.delete(id);
-      else copy.add(id);
-      return { folderId: activeFolderId, ids: copy };
-    });
-  };
-
-  const activeFolder = topics.find((t) => t.id === activeFolderId) ?? null;
-  const displayedTopics = searchQuery ? filterTopics(searchQuery) : topics;
-  const matchingFiles = searchQuery
-    ? allFiles.filter((f) => f.name.toLowerCase().includes(searchQuery.toLowerCase()))
-    : [];
-
-  let filtered = searchQuery ? filterFiles(searchQuery) : files;
-
-  const getFileCategory = (fileName: string): string => {
-    const ext = fileName.split(".").pop()?.toLowerCase() || "";
-    if (["png", "jpg", "jpeg", "gif", "webp", "svg"].includes(ext)) return "image";
-    if (["mp4", "webm", "ogg", "mov"].includes(ext)) return "video";
-    if (["mp3", "wav", "m4a", "flac", "ogg"].includes(ext)) return "audio";
-    if (["pdf", "docx", "xlsx", "xls", "csv", "txt", "md", "json", "zip", "rar"].includes(ext)) return "document";
-    return "other";
-  };
-
-  if (selectedCategory === "docs") {
-    filtered = filtered.filter((f) => getFileCategory(f.name) === "document");
-  } else if (selectedCategory === "media") {
-    filtered = filtered.filter((f) => ["image", "video", "audio"].includes(getFileCategory(f.name)));
-  } else if (selectedCategory === "starred") {
-    filtered = filtered.filter((f) => favouriteChunks.has(f.manifest.chunks.join(",")));
-  } else if (selectedCategory !== "all" && selectedCategory !== "folders") {
-    // Folder-view sort bar categories: image | video | audio | document | other
-    filtered = filtered.filter((f) => getFileCategory(f.name) === selectedCategory);
-  }
-
-  const displayedFiles = [...filtered].sort((a, b) => {
-    let comp = 0;
-    if (sortBy === "name") comp = a.name.localeCompare(b.name);
-    else if (sortBy === "size") comp = a.size - b.size;
-    else if (sortBy === "date") comp = a.date - b.date;
-    return sortOrder === "asc" ? comp : -comp;
-  });
-
-  const handleToggleSelectAll = () => {
-    const filesToSelect = activeFolderId === null ? matchingFiles : displayedFiles;
-    setSelectionState((prevState) => {
-      const prev = prevState.folderId === activeFolderId ? prevState.ids : new Set<number>();
-      const allSelected = filesToSelect.length > 0 && filesToSelect.every((f) => prev.has(f.id));
-      const copy = new Set(prev);
-      if (allSelected) filesToSelect.forEach((f) => copy.delete(f.id));
-      else filesToSelect.forEach((f) => copy.add(f.id));
-      return { folderId: activeFolderId, ids: copy };
-    });
-  };
-
-  const selectedFiles = (activeFolderId === null ? allFiles : files).filter((f) => selectedFileIds.has(f.id));
-
-  const handleBatchDelete = () => {
-    if (selectedFiles.length === 0) return;
-    if (triggerConfirm) {
-      triggerConfirm(
-        "Delete Selected Files",
-        `Are you sure you want to delete all ${selectedFiles.length} selected files from Telegram cloud storage?`,
-        async () => {
-          const ok = await onDeleteFilesBatch(selectedFiles);
-          if (ok) {
-            setSelectionState({ folderId: activeFolderId, ids: new Set() });
-            triggerToast?.("Successfully deleted selected files.", "success");
-          } else {
-            triggerToast?.("Failed to delete some selected files.", "error");
-          }
-        }
-      );
-    }
-  };
-
-  const handleBatchDownload = async () => {
-    if (selectedFiles.length === 0) return;
-    if (onDownloadFilesBatch) {
-      await onDownloadFilesBatch(selectedFiles);
-      setSelectionState({ folderId: activeFolderId, ids: new Set() });
-      return;
-    }
-    for (const file of selectedFiles) {
-      try {
-        await onDownload(file);
-      } catch {
-        // ignore single file failure
-      }
-    }
-    setSelectionState({ folderId: activeFolderId, ids: new Set() });
-  };
 
   useEffect(() => {
     if (mainRef.current) {
@@ -264,12 +219,18 @@ export function Dashboard(props: DashboardProps) {
       if (dragCounter.current === 0) setIsDraggingPage(false);
     };
     const handleDragOver = (e: DragEvent) => e.preventDefault();
-    const handleDrop = (e: DragEvent) => {
+    const handleDrop = async (e: DragEvent) => {
       e.preventDefault();
       setIsDraggingPage(false);
       dragCounter.current = 0;
-      const droppedFiles = Array.from(e.dataTransfer?.files || []);
-      if (droppedFiles.length > 0) onFileDrop(droppedFiles);
+      if (e.dataTransfer?.types?.includes("application/x-bansify-file-ids")) return;
+      const entries = await extractDroppedFileEntries(e.dataTransfer);
+      if (entries.length > 0) {
+        onFileDrop(
+          entries.map((entry) => entry.file),
+          entries.some((entry) => Boolean(entry.subPath)) ? entries.map((entry) => entry.subPath || "") : undefined
+        );
+      }
     };
 
     window.addEventListener("dragenter", handleDragEnter);
@@ -290,6 +251,10 @@ export function Dashboard(props: DashboardProps) {
         uploads={uploads}
         downloadProgress={downloadProgress}
         onCancelUpload={onCancelUpload}
+        onPauseUpload={onPauseUpload}
+        onResumeUpload={onResumeUpload}
+        onRetryUpload={onRetryUpload}
+        onDismissUpload={onDismissUpload}
         onCancelDownload={onCancelDownload}
       />
 
@@ -348,12 +313,43 @@ export function Dashboard(props: DashboardProps) {
               onCreateFolder={() => setShowCreateFolder(true)}
               onRenameFolder={onRenameFolder}
               onDeleteFolder={onDeleteFolder}
+              onCustomizeFolder={onCustomizeFolder ? (f) => setCustomizingFolder(f) : undefined}
+              onDropFilesToFolder={onDropFilesToFolder}
+              onMoveFileIdsToFolder={onMoveFileIdsToFolder}
+              onUpload={onUploadClick}
+              onOpenReceiveShare={() => onOpenReceiveShare?.()}
               onPreview={onPreview}
               onRecentContextMenu={handleRecentContextMenu}
             />
           ) : (
             <div className="space-y-8">
-              <UploadZone onDrop={onFileDrop} onImportShareHash={(hash) => onOpenReceiveShare?.(hash)} />
+              <div className="sticky top-0 z-10 -mx-2 px-2 py-2 bg-[var(--bansify-background)]/90 backdrop-blur-md flex items-center justify-between gap-3 rounded-xl">
+                <nav className="flex items-center gap-1.5 text-xs font-medium min-w-0">
+                  <button
+                    type="button"
+                    onClick={onBackToRoot}
+                    className="bd-on-variant hover:text-[var(--bansify-on-surface)] cursor-pointer transition-colors"
+                  >
+                    My Drive
+                  </button>
+                  <span className="bd-on-variant">/</span>
+                  <span className="text-[var(--bansify-on-surface)] font-semibold truncate">
+                    {activeFolder?.title || "Folder"}
+                  </span>
+                </nav>
+                {onRefreshFolder && (
+                  <button
+                    type="button"
+                    onClick={onRefreshFolder}
+                    disabled={loadingFiles}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[var(--bansify-surface-container-high)] hover:bg-[var(--bansify-surface-container-highest)] text-xs font-medium text-[var(--bansify-on-surface)] cursor-pointer disabled:opacity-50"
+                  >
+                    <span className={`material-symbols-outlined icon-sm ${loadingFiles ? "animate-spin" : ""}`}>refresh</span>
+                    <span>Refresh</span>
+                  </button>
+                )}
+              </div>
+              <UploadZone onDrop={(f) => onFileDrop(f)} onImportShareHash={(hash) => onOpenReceiveShare?.(hash)} />
               <div className="space-y-6">
                 {selectedCategory === "folders" ? (
                   <div className="bd-card p-5 text-[13px] bd-font-body bd-on-variant">
@@ -389,6 +385,7 @@ export function Dashboard(props: DashboardProps) {
                     favouriteChunks={favouriteChunks} onToggleLike={onToggleLike} onShare={onShare}
                     onOpenMoveCopy={(filesToMove) => setMoveCopyTarget({ open: true, files: filesToMove })}
                     onOpenDetails={(file) => setInfoModalFile(file)} gridBoxSize={gridBoxSize}
+                    viewMode={viewMode} onViewModeChange={handleViewModeChange}
                   />
                 </div>
               </div>
@@ -403,80 +400,74 @@ export function Dashboard(props: DashboardProps) {
           const sel = displayedFiles.filter((f) => selectedFileIds.has(f.id));
           if (sel.length > 0) setMoveCopyTarget({ open: true, files: sel });
         }}
+        onBatchShare={
+          onShareFilesBatch
+            ? () => {
+                const sel = selectedFiles;
+                if (sel.length > 0) onShareFilesBatch(sel);
+              }
+            : undefined
+        }
         onBatchDownload={() => void handleBatchDownload()}
         onBatchDelete={handleBatchDelete}
-        onCancelSelection={() => setSelectionState({ folderId: activeFolderId, ids: new Set() })}
+        onCancelSelection={clearSelection}
       />
 
-      <MoveCopyModal
-        open={Boolean(moveCopyTarget?.open)}
-        onClose={() => setMoveCopyTarget(null)}
-        files={moveCopyTarget?.files || []}
-        folders={topics}
-        onMove={async (targetFolderId) => {
-          if (moveCopyTarget?.files && onMoveFile) {
-            const ok = await onMoveFile(moveCopyTarget.files, targetFolderId);
-            if (ok) setSelectionState({ folderId: activeFolderId, ids: new Set() });
-          }
-        }}
-        onCopy={async (targetFolderId) => {
-          if (moveCopyTarget?.files && onCopyFile) {
-            const ok = await onCopyFile(moveCopyTarget.files, targetFolderId);
-            if (ok) setSelectionState({ folderId: activeFolderId, ids: new Set() });
-          }
-        }}
-      />
-
-      <FileInfoModal
-        open={Boolean(infoModalFile)}
-        onClose={() => setInfoModalFile(null)}
-        file={infoModalFile}
-        onDownload={(f) => void onDownload(f)}
-        onRename={onRenameFile}
-      />
-
-      {recentContextMenu.visible && recentContextMenu.file && (
-        <RecentUploadContextMenu
-          file={recentContextMenu.file}
-          x={recentContextMenu.x}
-          y={recentContextMenu.y}
-          onClose={() => setRecentContextMenu((prev) => ({ ...prev, visible: false }))}
-          onPreview={onPreview}
-          onOpenDetails={(f) => setInfoModalFile(f)}
-          onDownload={onDownload}
-          onOpenMoveCopy={(filesToMove) => setMoveCopyTarget({ open: true, files: filesToMove })}
-          onShare={onShare}
-          onRenameFile={onRenameFile}
-          onDeleteFile={onDeleteFile}
-        />
-      )}
-
-      <SettingsModal
-        open={showSettingsModal}
-        onClose={() => setShowSettingsModal(false)}
+      <DashboardModals
+        client={client}
+        driveConfig={driveConfig}
+        topics={topics}
+        allFiles={allFiles}
+        activeFolderId={activeFolderId}
         userProfile={userProfile}
         accounts={accounts}
         activeAccountId={activeAccountId}
-        allFiles={allFiles}
+        theme={theme}
+        setTheme={setTheme}
+        fileSharingEnabled={fileSharingEnabled}
+        joiningChannel={joiningChannel}
+        showCreateFolder={showCreateFolder}
+        showSettingsModal={showSettingsModal}
+        showCommandPalette={showCommandPalette}
+        customizingFolder={customizingFolder}
+        moveCopyTarget={moveCopyTarget}
+        infoModalFile={infoModalFile}
+        recentContextMenu={recentContextMenu}
+        onCloseCreateFolder={() => setShowCreateFolder(false)}
+        onCreateFolder={onCreateFolder}
+        onCloseSettings={() => setShowSettingsModal(false)}
+        onCloseCommandPalette={() => setShowCommandPalette(false)}
+        onCloseCustomizeFolder={() => setCustomizingFolder(null)}
+        onCustomizeFolder={onCustomizeFolder}
+        onCloseMoveCopy={() => setMoveCopyTarget(null)}
+        onMoveFile={onMoveFile}
+        onCopyFile={onCopyFile}
+        onClearSelection={clearSelection}
+        onCloseInfoModal={() => setInfoModalFile(null)}
+        onCloseRecentMenu={() => setRecentContextMenu((prev) => ({ ...prev, visible: false }))}
+        onOpenMoveCopy={(filesToMove) => setMoveCopyTarget({ open: true, files: filesToMove })}
+        onOpenDetails={(f) => setInfoModalFile(f)}
+        onOpenSettings={() => setShowSettingsModal(true)}
+        onOpenCreateFolder={() => setShowCreateFolder(true)}
+        onFolderClick={onFolderClick}
+        onBackToRoot={onBackToRoot}
+        onPreview={onPreview}
+        onDownload={onDownload}
+        onShare={onShare}
+        onRenameFile={onRenameFile}
+        onDeleteFile={onDeleteFile}
+        onDeleteFilesBatch={onDeleteFilesBatch}
+        onUploadClick={onUploadClick}
+        onOpenReceiveShare={onOpenReceiveShare}
         onAddAccount={onAddAccount}
         onSwitchAccount={onSwitchAccount}
         onRemoveAccount={onRemoveAccount}
         onLogout={onLogout}
         onClearCache={onClearCache}
-        theme={theme}
-        setTheme={setTheme}
-        fileSharingEnabled={fileSharingEnabled}
         onToggleFileSharing={onToggleFileSharing}
         onJoinUpdateChannel={onJoinUpdateChannel}
-        joiningChannel={joiningChannel}
+        triggerToast={triggerToast}
       />
-
-      <CreateFolderModal
-        open={showCreateFolder}
-        onClose={() => setShowCreateFolder(false)}
-        onSubmit={onCreateFolder}
-      />
-
 
     </div>
   );

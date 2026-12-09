@@ -186,6 +186,52 @@ export function useDrive() {
     [applyDriveState, verifyOrRecoverDrive]
   );
 
+  const updateFolderCount = useCallback(
+    (topicId: number, count: number) => {
+      const target = topicsRef.current.find((t) => t.id === topicId);
+      if (!target || target.messageCount === count) return;
+      const nextTopics = topicsRef.current.map((t) =>
+        t.id === topicId ? { ...t, messageCount: Math.max(0, count) } : t
+      );
+      topicsRef.current = nextTopics;
+      setTopicsState(nextTopics);
+    },
+    []
+  );
+
+  const customizeFolder = useCallback(
+    (topicId: number, updates: { colorTag?: string; iconName?: string }) => {
+      if (!driveConfigRef.current) return;
+      const nextTopics = topicsRef.current.map((topic) =>
+        topic.id === topicId ? { ...topic, ...updates } : topic
+      );
+      applyDriveState(driveConfigRef.current, nextTopics);
+    },
+    [applyDriveState]
+  );
+
+  const ensureTrashFolder = useCallback(
+    async (client: TelegramClient): Promise<TopicFolder | null> => {
+      if (!driveConfigRef.current) return null;
+      const existing = topicsRef.current.find(
+        (t) => t.isTrash || t.title.trim().toLowerCase() === "trash"
+      );
+      if (existing) return existing;
+      await ensureConnected();
+      const created = await createTopic(client, driveConfigRef.current, "Trash");
+      if (!created) return null;
+      const trashTopic: TopicFolder = {
+        ...created,
+        isTrash: true,
+        iconName: "delete",
+        colorTag: "rose",
+      };
+      applyDriveState(driveConfigRef.current, [...topicsRef.current, trashTopic]);
+      return trashTopic;
+    },
+    [applyDriveState]
+  );
+
   const filterTopics = useCallback(
     (query: string) => {
       if (!query.trim()) return topics;
@@ -214,6 +260,9 @@ export function useDrive() {
     addFolder,
     removeFolder,
     renameFolder,
+    updateFolderCount,
+    customizeFolder,
+    ensureTrashFolder,
     filterTopics,
     resetDrive,
   };

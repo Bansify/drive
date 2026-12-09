@@ -1,8 +1,10 @@
 import { useState } from "react";
+import type { TelegramClient } from "@mtcute/web";
 import { Modal } from "../ui/Modal";
 import { APP_VERSION } from "../../config/telegram";
 import { formatBytes } from "../../lib/manifest";
-import type { UserProfile, SavedAccount, DriveFile } from "../../types";
+import { StorageDiagnosticsPanel } from "./StorageDiagnosticsPanel";
+import type { UserProfile, SavedAccount, DriveFile, DriveConfig, TopicFolder } from "../../types";
 import type { Theme } from "../../hooks/useTheme";
 
 interface SettingsModalProps {
@@ -12,6 +14,11 @@ interface SettingsModalProps {
   accounts: SavedAccount[];
   activeAccountId: string | null;
   allFiles: DriveFile[];
+  client?: TelegramClient | null;
+  driveConfig?: DriveConfig | null;
+  topics?: TopicFolder[];
+  onDeleteFilesBatch?: (files: DriveFile[]) => Promise<boolean>;
+  triggerToast?: (msg: string, type?: "success" | "error" | "info") => void;
   onAddAccount: () => void;
   onSwitchAccount: (userId: string) => void;
   onRemoveAccount: (userId: string) => void;
@@ -31,6 +38,11 @@ export function SettingsModal({
   userProfile,
   accounts,
   allFiles,
+  client,
+  driveConfig,
+  topics,
+  onDeleteFilesBatch,
+  triggerToast,
   onAddAccount,
   onLogout,
   onClearCache,
@@ -41,7 +53,7 @@ export function SettingsModal({
   onJoinUpdateChannel,
   joiningChannel = false,
 }: SettingsModalProps) {
-  const [activeTab, setActiveTab] = useState<"profile" | "display">("profile");
+  const [activeTab, setActiveTab] = useState<"profile" | "display" | "storage">("profile");
 
   if (!open) return null;
 
@@ -116,6 +128,18 @@ export function SettingsModal({
                   <path strokeLinecap="round" strokeLinejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364-6.364l-.707.707M6.343 17.657l-.707.707m12.728 0l-.707-.707M6.343 6.343l-.707-.707M12 8a4 4 0 100 8 4 4 0 000-8z" />
                 </svg>
                 Display
+              </button>
+
+              <button
+                onClick={() => setActiveTab("storage")}
+                className={`flex items-center gap-2.5 px-4 py-2.5 rounded-full text-xs font-semibold transition-all cursor-pointer min-h-[40px] ${
+                  activeTab === "storage"
+                    ? "bg-[var(--bansify-secondary-container)] text-[var(--bansify-on-secondary-container)]"
+                    : "text-[var(--bansify-on-surface-variant)] hover:bg-[var(--bansify-surface-container-high)]"
+                }`}
+              >
+                <span className="material-symbols-outlined icon-sm">cleaning_services</span>
+                Storage
               </button>
             </div>
           </div>
@@ -283,6 +307,15 @@ export function SettingsModal({
                 </button>
               </div>
             </div>
+          ) : activeTab === "storage" ? (
+            <StorageDiagnosticsPanel
+              client={client}
+              driveConfig={driveConfig}
+              topics={topics}
+              allFiles={allFiles}
+              onDeleteFilesBatch={onDeleteFilesBatch}
+              triggerToast={triggerToast}
+            />
           ) : (
             /* Display Tab Content */
             <div className="space-y-6 pr-6">

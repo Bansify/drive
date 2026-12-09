@@ -3,6 +3,9 @@ import type { ChunkManifest, DriveFile, DriveConfig } from "../types";
 import { buildManifest } from "./manifest";
 import { getHelperClient } from "./client";
 import { getFullCachedChunk, setFullCachedChunk } from "./cache";
+import { runWithConcurrency, sha256Hex } from "./async";
+import { decryptChunkBytes, getActiveEncryptionPassphrase } from "./cryptoChunks";
+import { DriveGroupMissingError, extractTelegramErrorText, isDriveGroupMissingError } from "./driveErrors";
 import {
   messageCache,
   setCachedMessage,
@@ -12,25 +15,27 @@ import {
   getPeerInput,
 } from "./downloadHelpers";
 
-async function runWithConcurrency<T>(
-  tasks: (() => Promise<T>)[],
-  concurrency: number,
-  signal?: AbortSignal
-): Promise<T[]> {
-  const results: T[] = [];
-  let index = 0;
-  async function worker() {
-    while (index < tasks.length) {
-      if (signal?.aborted) {
-        throw new DOMException("Aborted", "AbortError");
-      }
-      const i = index++;
-      results[i] = await tasks[i]();
+async function saveBlobToUserDisk(blob: Blob, fileName: string): Promise<void> {
+  const picker = typeof window !== "undefined" ? (window as any).showSaveFilePicker : null;
+  if (typeof picker === "function") {
+    try {
+      const handle = await picker({ suggestedName: fileName });
+      const writable = await handle.createWritable();
+      await writable.write(blob);
+      await writable.close();
+      return;
+    } catch (err: any) {
+      if (err?.name === "AbortError") throw err;
     }
   }
-  const workers = Array.from({ length: Math.min(concurrency, tasks.length) }).map(() => worker());
-  await Promise.all(workers);
-  return results;
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = fileName;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
 
 async function getManifestMessageMap(
@@ -63,7 +68,7 @@ async function getManifestMessageMap(
       for (const msg of fetchedMessages) {
         if (msg && msg.id) {
           messageMap.set(msg.id, msg);
-          messageCache.set(msg.id, msg);
+          setCachedMessage(msg.id, msg);
         }
       }
     }
@@ -89,6 +94,9 @@ export async function deleteDriveFile(
     await client.deleteMessagesById(chatIdNumber, ids);
     return true;
   } catch (err) {
+    if (isDriveGroupMissingError(err)) {
+      throw new DriveGroupMissingError(extractTelegramErrorText(err), config.chatId, err);
+    }
     console.error("Failed to delete file:", err);
     return false;
   }
@@ -116,6 +124,9 @@ export async function renameDriveFile(
     });
     return true;
   } catch (err) {
+    if (isDriveGroupMissingError(err)) {
+      throw new DriveGroupMissingError(extractTelegramErrorText(err), config.chatId, err);
+    }
     console.error("Failed to rename file:", err);
     return false;
   }
@@ -169,7 +180,7 @@ export async function downloadFile(
         if (messages.length > 0 && messages[0]) {
           message = messages[0];
           messageMap.set(msgId, message);
-          messageCache.set(msgId, message);
+          setCachedMessage(msgId, message);
         } else {
           throw new Error(`Message not found for chunk ${index}`);
         }
@@ -190,8 +201,16 @@ export async function downloadFile(
           });
 
           if (buffer && buffer.length > 0) {
-            chunkProgress[index] = buffer.length;
-            return { index, buffer: new Uint8Array(buffer) };
+            let chunkBytes = new Uint8Array(buffer);
+            if (manifest.encrypted) {
+              const pass = getActiveEncryptionPassphrase();
+              if (!pass) {
+                throw new Error("This file is end-to-end encrypted. Set your encryption passphrase in Settings.");
+              }
+              chunkBytes = new Uint8Array(await decryptChunkBytes(chunkBytes, pass, index, manifest.encrypted));
+            }
+            chunkProgress[index] = chunkBytes.length;
+            return { index, buffer: chunkBytes };
           }
         } catch (e) {
           if (signal?.aborted) {
@@ -218,18 +237,14 @@ export async function downloadFile(
       results = await downloadPromise;
     }
     results.sort((a, b) => a.index - b.index);
-
     const blob = new Blob(results.map((r) => r.buffer));
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = manifest.fileName;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    setTimeout(() => {
-      URL.revokeObjectURL(url);
-    }, 60000);
+    if (manifest.sha256 && blob.size <= 32 * 1024 * 1024 && typeof crypto?.subtle !== "undefined") {
+      const actualSha = await sha256Hex(await blob.arrayBuffer()).catch(() => "");
+      if (actualSha && actualSha.toLowerCase() !== manifest.sha256.toLowerCase()) {
+        throw new Error("File integrity checksum mismatch detected during download.");
+      }
+    }
+    await saveBlobToUserDisk(blob, manifest.fileName);
   } finally {
     if (signal && abortHandler) {
       signal.removeEventListener("abort", abortHandler);
@@ -282,7 +297,7 @@ export async function downloadFileToMemory(
         if (messages.length > 0 && messages[0]) {
           message = messages[0];
           messageMap.set(msgId, message);
-          messageCache.set(msgId, message);
+          setCachedMessage(msgId, message);
         } else {
           throw new Error(`Message not found for chunk ${index}`);
         }
@@ -303,8 +318,16 @@ export async function downloadFileToMemory(
           });
 
           if (buffer && buffer.length > 0) {
-            chunkProgress[index] = buffer.length;
-            return { index, buffer: new Uint8Array(buffer) };
+            let chunkBytes = new Uint8Array(buffer);
+            if (manifest.encrypted) {
+              const pass = getActiveEncryptionPassphrase();
+              if (!pass) {
+                throw new Error("This file is end-to-end encrypted. Set your encryption passphrase in Settings.");
+              }
+              chunkBytes = new Uint8Array(await decryptChunkBytes(chunkBytes, pass, index, manifest.encrypted));
+            }
+            chunkProgress[index] = chunkBytes.length;
+            return { index, buffer: chunkBytes };
           }
         } catch {
           // retry
@@ -353,7 +376,7 @@ export async function downloadChunkToCache(
       throw new Error(`Message not found for chunk ${chunkIndex}`);
     }
     message = messages[0];
-    messageCache.set(msgId, message);
+    setCachedMessage(msgId, message);
   }
 
   let attempts = 0;

@@ -106,4 +106,7 @@ export interface DriveShareRow {
   downloads: number;
   expires_at: string | null;
   created_at: string;
+  max_downloads?: number | null;
+  password_hash?: string | null;
+  password_salt?: string | null;
 }

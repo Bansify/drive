@@ -38,6 +38,8 @@ interface PreAuthScreenProps {
   forceResetCorruptVaultAndRelink: () => void;
   setManualRelinkOpen: (open: boolean) => void;
   startAuth: (phone: string, inputApiId?: number, inputApiHash?: string) => void | Promise<void>;
+  startQrAuth?: () => void | Promise<void>;
+  cancelQrAuth?: () => void;
   submitOtp: (code: string) => void | Promise<void>;
   submitPassword: (password: string) => void | Promise<void>;
   onSwitchSsoAccount: (acct: GothwadAccountItem) => void | Promise<void>;
@@ -62,7 +64,7 @@ export function PreAuthScreen(props: PreAuthScreenProps) {
     onLogout, onClearCache, switchAccount, removeAccount, beginAddAccount,
     retryStartup, importLegacySessionToVault, exportLegacySessionBackup,
     forceResetCorruptVaultAndRelink, setManualRelinkOpen,
-    startAuth, submitOtp, submitPassword,
+    startAuth, startQrAuth, cancelQrAuth, submitOtp, submitPassword,
     onSwitchSsoAccount, onSignOutSsoSlot, onSignOutAllSso, onUnlinkVault,
     authReturnError = false, receiveShareOpen = false, receiveShareHash = "",
     workerUrl = "", onCloseReceiveShare,
@@ -137,6 +139,8 @@ export function PreAuthScreen(props: PreAuthScreenProps) {
           <AuthWizard
             state={authState}
             onPhoneSubmit={(phone) => startAuth(phone, authState.apiId, authState.apiHash)}
+            onStartQrAuth={startQrAuth}
+            onCancelQrAuth={cancelQrAuth}
             onOtpSubmit={submitOtp} onPasswordSubmit={submitPassword}
             ssoUser={ssoUser} onSignOutSso={onSignOutAllSso}
           />
@@ -146,6 +150,7 @@ export function PreAuthScreen(props: PreAuthScreenProps) {
         <ReceiveShareModal
           initialHash={receiveShareHash}
           workerUrl={workerUrl}
+          authuser={authuser}
           onClose={onCloseReceiveShare}
         />
       )}

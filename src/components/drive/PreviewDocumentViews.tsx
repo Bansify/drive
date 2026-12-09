@@ -1,4 +1,4 @@
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import type { DriveFile } from "../../types";
 import { type SheetRow, loadScript, decodeDsfToWav } from "./previewHelpers";
 
@@ -7,29 +7,93 @@ interface TextPreviewViewProps {
   textContent: string | null;
 }
 
-export const TextPreviewView: React.FC<TextPreviewViewProps> = ({ isTextLoading, textContent }) => (
-  <div className="w-full h-full max-w-4xl mx-auto p-3 sm:p-4 overflow-auto">
-    <div className="bg-[#0d1117] border border-white/[0.06] rounded-xl overflow-hidden min-h-full">
-      {isTextLoading ? (
-        <div className="flex items-center justify-center p-20 gap-3">
-          <div className="w-5 h-5 border-2 border-[var(--bansify-inverse-primary)] border-t-transparent rounded-full animate-spin" />
-          <span className="text-white/40 text-sm">Loading document...</span>
-        </div>
-      ) : (
-        <div className="flex text-xs font-mono leading-relaxed">
-          <div className="select-none text-right pr-3 pl-3 py-4 text-white/15 border-r border-white/[0.04] bg-white/[0.02] shrink-0 sticky left-0">
-            {(textContent || "").split("\n").map((_, i) => (
-              <div key={i} className="leading-relaxed">{i + 1}</div>
-            ))}
+export const TextPreviewView: React.FC<TextPreviewViewProps> = ({ isTextLoading, textContent }) => {
+  const [searchTerm, setSearchTerm] = useState("");
+  const [copied, setCopied] = useState(false);
+  const [prettyJson, setPrettyJson] = useState(false);
+
+  const displayedText = React.useMemo(() => {
+    const raw = textContent || "";
+    if (!prettyJson) return raw;
+    try {
+      return JSON.stringify(JSON.parse(raw), null, 2);
+    } catch {
+      return raw;
+    }
+  }, [textContent, prettyJson]);
+
+  const lines = displayedText.split("\n");
+  const matchCount = searchTerm.trim()
+    ? lines.filter((line) => line.toLowerCase().includes(searchTerm.toLowerCase())).length
+    : 0;
+
+  return (
+    <div className="w-full h-full max-w-4xl mx-auto p-3 sm:p-4 flex flex-col gap-2">
+      {!isTextLoading && (
+        <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#141414] border border-white/10 text-xs">
+          <div className="flex items-center gap-2">
+            <input
+              type="text"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              placeholder="Find in file..."
+              className="px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 text-xs text-white focus:outline-none"
+            />
+            {searchTerm.trim() && (
+              <span className="text-[11px] text-white/50">{matchCount} matching line(s)</span>
+            )}
           </div>
-          <pre className="whitespace-pre-wrap p-4 text-white/75 select-text flex-1 min-w-0 overflow-x-auto">
-            {textContent || "(Empty file)"}
-          </pre>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setPrettyJson((v) => !v)}
+              className="px-2.5 py-1 rounded-lg bg-white/10 text-white/80 hover:text-white cursor-pointer"
+            >
+              {prettyJson ? "Raw" : "Format JSON"}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                void navigator.clipboard.writeText(displayedText);
+                setCopied(true);
+                setTimeout(() => setCopied(false), 1800);
+              }}
+              className="px-2.5 py-1 rounded-lg bg-[var(--bansify-primary-container)] text-[var(--bansify-on-primary-container)] font-semibold cursor-pointer"
+            >
+              {copied ? "Copied!" : "Copy"}
+            </button>
+          </div>
         </div>
       )}
+      <div className="bg-[#0d1117] border border-white/[0.06] rounded-xl overflow-auto flex-1">
+        {isTextLoading ? (
+          <div className="flex items-center justify-center p-20 gap-3">
+            <div className="w-5 h-5 border-2 border-[var(--bansify-inverse-primary)] border-t-transparent rounded-full animate-spin" />
+            <span className="text-white/40 text-sm">Loading document...</span>
+          </div>
+        ) : (
+          <div className="flex text-xs font-mono leading-relaxed">
+            <div className="select-none text-right pr-3 pl-3 py-4 text-white/15 border-r border-white/[0.04] bg-white/[0.02] shrink-0 sticky left-0">
+              {lines.map((_, i) => (
+                <div key={i} className="leading-relaxed">{i + 1}</div>
+              ))}
+            </div>
+            <pre className="whitespace-pre-wrap p-4 text-white/75 select-text flex-1 min-w-0 overflow-x-auto">
+              {lines.map((line, i) => {
+                const isMatch = searchTerm.trim() && line.toLowerCase().includes(searchTerm.toLowerCase());
+                return (
+                  <div key={i} className={isMatch ? "bg-yellow-500/20 text-white rounded px-1 -mx-1" : undefined}>
+                    {line || " "}
+                  </div>
+                );
+              })}
+            </pre>
+          </div>
+        )}
+      </div>
     </div>
-  </div>
-);
+  );
+};
 
 interface PdfPreviewViewProps {
   file: DriveFile;

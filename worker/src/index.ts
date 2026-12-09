@@ -6,7 +6,7 @@
 
 import type { Env } from './types.ts';
 import { ensureSchema } from './schema.ts';
-import { buildCorsHeaders, errorResponse, jsonResponse } from './http.ts';
+import { buildCorsHeaders, errorResponse, jsonResponse, readJsonBody } from './http.ts';
 import { getTelegramApiConfig, handleMeEndpoint, proxyAccountsAuthMutation } from './auth.ts';
 import {
   handleBootstrap,
@@ -14,7 +14,14 @@ import {
   handleGetVault,
   handlePutVault,
 } from './vault.ts';
-import { handleCreateShare, handleGetShare } from './shares.ts';
+import {
+  handleCreateShare,
+  handleDeleteShare,
+  handleGetShare,
+  handleListShares,
+  handleUpdateShare,
+  pruneExpiredShares,
+} from './shares.ts';
 
 async function d1Readiness(env: Env): Promise<{ bound: boolean; ready: boolean; tables: number }> {
   if (!env.DB) return { bound: false, ready: false, tables: 0 };
@@ -97,13 +104,25 @@ export async function handleWorkerRequest(
     return errorResponse(request, env, 'method_not_allowed', 405);
   }
 
-  if (path === '/api/drive/shares' && method === 'POST') {
-    return handleCreateShare(request, env, fetchImpl);
+  if (path === '/api/drive/shares') {
+    if (method === 'GET') return handleListShares(request, env, fetchImpl);
+    if (method === 'POST') return handleCreateShare(request, env, fetchImpl);
+    return errorResponse(request, env, 'method_not_allowed', 405);
+  }
+
+  const shareUnlockMatch = path.match(/^\/api\/drive\/shares\/([A-Za-z0-9_-]+)\/unlock$/);
+  if (shareUnlockMatch && method === 'POST') {
+    const body = await readJsonBody(request, 16 * 1024);
+    const passcode = typeof body.passcode === 'string' ? body.passcode : '';
+    return handleGetShare(request, env, shareUnlockMatch[1], passcode);
   }
 
   const shareMatch = path.match(/^\/api\/drive\/shares\/([A-Za-z0-9_-]+)$/);
-  if (shareMatch && method === 'GET') {
-    return handleGetShare(request, env, shareMatch[1]);
+  if (shareMatch) {
+    if (method === 'GET') return handleGetShare(request, env, shareMatch[1]);
+    if (method === 'PATCH') return handleUpdateShare(request, env, shareMatch[1], fetchImpl);
+    if (method === 'DELETE') return handleDeleteShare(request, env, shareMatch[1], fetchImpl);
+    return errorResponse(request, env, 'method_not_allowed', 405);
   }
 
   return errorResponse(request, env, 'not_found', 404, [], 'API route not found.');
@@ -117,5 +136,11 @@ export default {
     fetchImpl?: typeof fetch,
   ): Promise<Response> {
     return handleWorkerRequest(request, env, fetchImpl ?? globalThis.fetch);
+  },
+  async scheduled(_controller: unknown, env: Env): Promise<void> {
+    if (env.DB) {
+      await ensureSchema(env.DB);
+      await pruneExpiredShares(env.DB);
+    }
   },
 };

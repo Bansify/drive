@@ -6,17 +6,26 @@ import {
   normalizeRenamedFileName,
   renameDriveFile,
 } from "../lib/downloader";
-import { uploadFile as uploadFileLib, getUploadChunkSize } from "../lib/uploader";
+import { uploadFile as uploadFileLib, getUploadChunkSize, type UploadFileOptions } from "../lib/uploader";
+import { createUploadPauseController, type UploadPauseController } from "../lib/uploadHelpers";
 import { ensureConnected } from "../lib/client";
 import { isDriveGroupMissingError } from "../lib/driveErrors";
 import { executeUploadWithRecovery, resolveTargetTopicId } from "../lib/driveRecovery";
+import { parseSearchQuery, matchesSearchFilter } from "../lib/driveOrganizer";
 import type { DriveFile, UploadProgress, DriveConfig, TopicFolder } from "../types";
-import { loadTopicFilesFromDB, saveTopicFilesToDB, deleteTopicFilesFromDB } from "../lib/db";
+import {
+  loadTopicFilesFromDB,
+  saveTopicFilesToDB,
+  deleteTopicFilesFromDB,
+  loadAllCachedTopicsForChat,
+} from "../lib/db";
 import { useFileTransfer } from "./useFileTransfer";
 import { useFileDownloads } from "./useFileDownloads";
 
 export interface UseFilesOptions {
   getTopicTitle?: (topicId: number) => string | undefined;
+  onFolderCountChange?: (topicId: number, count: number) => void;
+  onDownloadError?: (message: string) => void;
   onRecoverDeletedDrive?: (
     client: TelegramClient,
     failedConfig: DriveConfig,
@@ -42,9 +51,34 @@ export function useFiles(options?: UseFilesOptions) {
   const processQueueRef = useRef<() => void>(() => {});
 
   const uploadAbortControllers = useRef<Map<string, AbortController>>(new Map());
+  const uploadPauseControllers = useRef<Map<string, UploadPauseController>>(new Map());
+  const failedUploadPayloads = useRef<Map<string, { client: TelegramClient; config: DriveConfig; topicId: number; file: File; uploadOptions?: UploadFileOptions }>>(new Map());
 
-  const transfer = useFileTransfer(fileCache, activeTopicIdRef, setFiles);
-  const downloads = useFileDownloads();
+  const transfer = useFileTransfer(
+    fileCache,
+    activeTopicIdRef,
+    setFiles,
+    (topicId, count) => optionsRef.current?.onFolderCountChange?.(topicId, count)
+  );
+  const downloads = useFileDownloads({
+    onDownloadError: (msg) => optionsRef.current?.onDownloadError?.(msg),
+  });
+  const [cacheVersion, setCacheVersion] = useState(0);
+
+  const hydrateAllCachedTopics = useCallback(async (chatId: string) => {
+    const map = await loadAllCachedTopicsForChat(chatId);
+    if (map.size === 0) return 0;
+    let totalBytes = 0;
+    for (const [topicId, list] of map) {
+      if (!fileCache.current.has(topicId)) {
+        fileCache.current.set(topicId, list);
+      }
+      optionsRef.current?.onFolderCountChange?.(topicId, list.length);
+      for (const f of list) totalBytes += f.size || 0;
+    }
+    setCacheVersion((v) => v + 1);
+    return totalBytes;
+  }, []);
 
   const loadFiles = useCallback(
     async (
@@ -65,7 +99,9 @@ export function useFiles(options?: UseFilesOptions) {
           const cached = await loadTopicFilesFromDB(topicId, config.chatId);
           if (cached && cached.length > 0) {
             fileCache.current.set(topicId, cached);
+            optionsRef.current?.onFolderCountChange?.(topicId, cached.length);
             setFiles(cached);
+            setCacheVersion((v) => v + 1);
             setLoadingFiles(false);
             return;
           }
@@ -88,12 +124,16 @@ export function useFiles(options?: UseFilesOptions) {
           result = await listFilesInTopic(client, recovered.config, nextTopicId, null);
           fileCache.current.set(nextTopicId, result);
           void saveTopicFilesToDB(nextTopicId, result, recovered.config.chatId);
+          optionsRef.current?.onFolderCountChange?.(nextTopicId, result.length);
           setFiles(result);
+          setCacheVersion((v) => v + 1);
           return;
         }
         fileCache.current.set(topicId, result);
         void saveTopicFilesToDB(topicId, result, config.chatId);
+        optionsRef.current?.onFolderCountChange?.(topicId, result.length);
         setFiles(result);
+        setCacheVersion((v) => v + 1);
       } finally {
         setLoadingFiles(false);
       }
@@ -125,18 +165,22 @@ export function useFiles(options?: UseFilesOptions) {
       client: TelegramClient,
       config: DriveConfig,
       topicId: number,
-      file: File
+      file: File,
+      uploadOptions?: UploadFileOptions
     ) => {
-      const fileId = `${file.name}-${Date.now()}`;
+      const fileId = `${file.name}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
       const controller = new AbortController();
+      const pauseCtrl = createUploadPauseController();
       uploadAbortControllers.current.set(fileId, controller);
+      uploadPauseControllers.current.set(fileId, pauseCtrl);
 
-      const totalChunks = Math.ceil(file.size / getUploadChunkSize(file.size));
+      const targetName = uploadOptions?.overrideFileName?.trim() || file.name;
+      const totalChunks = Math.max(1, Math.ceil(file.size / getUploadChunkSize(file.size)));
       setUploads((prev) => [
         ...prev,
         {
           fileId,
-          fileName: file.name,
+          fileName: targetName,
           totalChunks,
           uploadedChunks: 0,
           totalBytes: file.size,
@@ -174,12 +218,13 @@ export function useFiles(options?: UseFilesOptions) {
               file,
               fileId,
               signal: controller.signal,
+              uploadOptions: { ...uploadOptions, pauseController: pauseCtrl },
               onProgress: updateProgress,
               onResetForRecovery: () => {
                 fileCache.current.clear();
                 updateProgress({
                   fileId,
-                  fileName: file.name,
+                  fileName: targetName,
                   totalChunks,
                   uploadedChunks: 0,
                   totalBytes: file.size,
@@ -194,14 +239,16 @@ export function useFiles(options?: UseFilesOptions) {
             activeConfig = outcome.config;
             activeTopicId = outcome.topicId;
             didUploadSucceed = true;
+            failedUploadPayloads.current.delete(fileId);
             if (outcome.recovered) {
               optionsRef.current?.onDriveRecoveredDuringOp?.(outcome.topicId);
             }
             resolve(outcome);
           } catch (err) {
+            failedUploadPayloads.current.set(fileId, { client, config: activeConfig, topicId: activeTopicId, file, uploadOptions });
             updateProgress({
               fileId,
-              fileName: file.name,
+              fileName: targetName,
               totalChunks,
               uploadedChunks: 0,
               totalBytes: file.size,
@@ -213,10 +260,12 @@ export function useFiles(options?: UseFilesOptions) {
             reject(err);
           } finally {
             uploadAbortControllers.current.delete(fileId);
-            setTimeout(() => {
-              setUploads((prev) => prev.filter((u) => u.status === "uploading" || u.status === "preparing"));
-            }, 2000);
-
+            uploadPauseControllers.current.delete(fileId);
+            if (didUploadSucceed || controller.signal.aborted) {
+              setTimeout(() => {
+                setUploads((prev) => prev.filter((u) => u.fileId !== fileId));
+              }, 2000);
+            }
             if (!controller.signal.aborted && didUploadSucceed) {
               fileCache.current.delete(activeTopicId);
               await loadFiles(client, activeConfig, activeTopicId, true).catch(() => {});
@@ -231,7 +280,30 @@ export function useFiles(options?: UseFilesOptions) {
     [loadFiles]
   );
 
+  const pauseUpload = useCallback((fileId: string) => {
+    uploadPauseControllers.current.get(fileId)?.pause();
+  }, []);
+
+  const resumeUpload = useCallback((fileId: string) => {
+    uploadPauseControllers.current.get(fileId)?.resume();
+  }, []);
+
+  const dismissUpload = useCallback((fileId: string) => {
+    failedUploadPayloads.current.delete(fileId);
+    setUploads((prev) => prev.filter((u) => u.fileId !== fileId));
+  }, []);
+
+  const retryUpload = useCallback(async (fileId: string) => {
+    const saved = failedUploadPayloads.current.get(fileId);
+    if (!saved) return;
+    failedUploadPayloads.current.delete(fileId);
+    setUploads((prev) => prev.filter((u) => u.fileId !== fileId));
+    await uploadFile(saved.client, saved.config, saved.topicId, saved.file, saved.uploadOptions);
+  }, [uploadFile]);
+
   const cancelUpload = useCallback((fileId: string) => {
+    uploadPauseControllers.current.get(fileId)?.resume();
+    uploadPauseControllers.current.delete(fileId);
     const controller = uploadAbortControllers.current.get(fileId);
     if (controller) {
       controller.abort();
@@ -252,7 +324,17 @@ export function useFiles(options?: UseFilesOptions) {
   const deleteFile = useCallback(
     async (client: TelegramClient, config: DriveConfig, file: DriveFile) => {
       await ensureConnected();
-      const ok = await deleteDriveFile(client, config, file);
+      let ok: boolean;
+      try {
+        ok = await deleteDriveFile(client, config, file);
+      } catch (err) {
+        if (isDriveGroupMissingError(err) && optionsRef.current?.onRecoverDeletedDrive) {
+          await optionsRef.current.onRecoverDeletedDrive(client, config, optionsRef.current.getTopicTitle?.(file.topicId));
+          optionsRef.current.onDriveRecoveredDuringOp?.();
+          return false;
+        }
+        throw err;
+      }
       if (!ok) return false;
       fileCache.current.delete(file.topicId);
       const sourceDbFiles = await loadTopicFilesFromDB(file.topicId, config.chatId);
@@ -260,10 +342,12 @@ export function useFiles(options?: UseFilesOptions) {
         const updatedSource = sourceDbFiles.filter((item) => item.id !== file.id);
         await saveTopicFilesToDB(file.topicId, updatedSource, config.chatId);
         fileCache.current.set(file.topicId, updatedSource);
+        optionsRef.current?.onFolderCountChange?.(file.topicId, updatedSource.length);
       } else {
         await deleteTopicFilesFromDB(file.topicId, config.chatId);
       }
       setFiles((prev) => prev.filter((item) => item.id !== file.id));
+      setCacheVersion((v) => v + 1);
       return true;
     },
     []
@@ -279,7 +363,17 @@ export function useFiles(options?: UseFilesOptions) {
       const nextName = normalizeRenamedFileName(file, name);
       if (!nextName) return false;
       await ensureConnected();
-      const ok = await renameDriveFile(client, config, file, nextName);
+      let ok: boolean;
+      try {
+        ok = await renameDriveFile(client, config, file, nextName);
+      } catch (err) {
+        if (isDriveGroupMissingError(err) && optionsRef.current?.onRecoverDeletedDrive) {
+          await optionsRef.current.onRecoverDeletedDrive(client, config, optionsRef.current.getTopicTitle?.(file.topicId));
+          optionsRef.current.onDriveRecoveredDuringOp?.();
+          return false;
+        }
+        throw err;
+      }
       if (!ok) return false;
       const renamed = {
         ...file,
@@ -325,29 +419,31 @@ export function useFiles(options?: UseFilesOptions) {
   }, []);
 
   const filterFiles = useCallback(
-    (query: string) => {
+    (query: string, foldersById?: Map<number, TopicFolder>) => {
       if (!query.trim()) return files;
-      const q = query.toLowerCase();
-      return files.filter((f) => f.name.toLowerCase().includes(q));
+      const parsed = parseSearchQuery(query);
+      return files.filter((f) => matchesSearchFilter(f, parsed, foldersById));
     },
     [files]
   );
 
   const getRecentFiles = useCallback((limit = 6) => {
+    if (cacheVersion < 0) return [];
     const all: DriveFile[] = [];
     fileCache.current.forEach((folderFiles) => {
       all.push(...folderFiles);
     });
     return all.sort((a, b) => b.date - a.date).slice(0, limit);
-  }, []);
+  }, [cacheVersion]);
 
   const getAllFiles = useCallback(() => {
+    if (cacheVersion < 0) return [];
     const all: DriveFile[] = [];
     fileCache.current.forEach((folderFiles) => {
       all.push(...folderFiles);
     });
     return all;
-  }, []);
+  }, [cacheVersion]);
 
   return {
     favouriteFiles: transfer.favouriteFiles,
@@ -357,8 +453,15 @@ export function useFiles(options?: UseFilesOptions) {
     loadingFiles,
     uploads,
     downloadProgress: downloads.downloadProgress,
+    pinnedFileIds: downloads.pinnedFileIds,
+    toggleOfflinePin: downloads.toggleOfflinePin,
+    hydrateAllCachedTopics,
     loadFiles,
     uploadFile,
+    pauseUpload,
+    resumeUpload,
+    retryUpload,
+    dismissUpload,
     downloadFile: downloads.downloadFile,
     downloadFilesBatch: downloads.downloadFilesBatch,
     cancelUpload,

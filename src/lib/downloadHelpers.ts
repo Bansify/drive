@@ -9,7 +9,7 @@ import {
 } from "./cache";
 
 const g = (typeof window !== "undefined" ? window : {}) as any;
-const MAX_MESSAGE_CACHE_SIZE = 200;
+const MAX_MESSAGE_CACHE_SIZE = 1000;
 export const messageCache: Map<number, any> =
   g.__messageCache || (g.__messageCache = new Map<number, any>());
 

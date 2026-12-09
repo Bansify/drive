@@ -42,13 +42,39 @@ export function Modal({
     };
   }, [open, handleClose]);
 
-  // Focus trap
+  const previousFocusRef = useRef<HTMLElement | null>(null);
+
+  // Focus trap & restore focus cleanly on close
   useEffect(() => {
     if (!open || !modalRef.current) return;
-    const focusable = modalRef.current.querySelectorAll<HTMLElement>(
-      'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
+    previousFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const selector = 'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
+    const focusable = Array.from(modalRef.current.querySelectorAll<HTMLElement>(selector)).filter(
+      (el) => !el.hasAttribute("disabled")
     );
     if (focusable.length > 0) focusable[0].focus();
+
+    const trap = (e: KeyboardEvent) => {
+      if (e.key !== "Tab" || !modalRef.current) return;
+      const nodes = Array.from(modalRef.current.querySelectorAll<HTMLElement>(selector)).filter(
+        (el) => !el.hasAttribute("disabled")
+      );
+      if (nodes.length === 0) return;
+      const first = nodes[0];
+      const last = nodes[nodes.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener("keydown", trap);
+    return () => {
+      document.removeEventListener("keydown", trap);
+      previousFocusRef.current?.focus();
+    };
   }, [open]);
 
   if (!open && !closing) return null;
@@ -63,7 +89,7 @@ export function Modal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label={title || "Dialog"}>
       {/* M3 Scrim: 32% opacity */}
       <div
         className={`absolute inset-0 bg-[var(--bansify-inverse-surface)]/32 ${closing ? "animate-backdrop-exit" : "animate-backdrop-enter"}`}

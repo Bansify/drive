@@ -6,6 +6,9 @@ import { ShareModal } from "./ShareModal";
 import { ReceiveShareModal } from "./ReceiveShareModal";
 import { RenameModal } from "./RenameModal";
 import { Modal } from "../ui/Modal";
+import { DuplicateConflictModal, type ConflictResolution } from "./DuplicateConflictModal";
+import { ErrorBoundary } from "../ui/ErrorBoundary";
+import { ToastStack, type ToastItem } from "../ui/ToastStack";
 
 const PreviewModal = lazy(() =>
   import("./PreviewModal").then((m) => ({ default: m.PreviewModal }))
@@ -25,12 +28,18 @@ interface AppModalsProps {
   onToggleLike: (file: DriveFile) => void;
   onDownload: (file: DriveFile) => void | Promise<void>;
   onClosePreview: () => void;
+  hasPrev?: boolean;
+  hasNext?: boolean;
+  onPrevFile?: () => void;
+  onNextFile?: () => void;
   previewMoveCopyFile: DriveFile | null;
   setPreviewMoveCopyFile: (file: DriveFile | null) => void;
   onMoveFile: (files: DriveFile[], targetFolderId: number) => Promise<boolean>;
   onCopyFile: (files: DriveFile[], targetFolderId: number) => Promise<boolean>;
   sharingFile: DriveFile | null;
+  sharingBundleFiles?: DriveFile[];
   setSharingFile: (file: DriveFile | null) => void;
+  onCloseShare?: () => void;
   receiveShareOpen: boolean;
   receiveShareHash: string;
   workerUrl: string;
@@ -47,11 +56,16 @@ interface AppModalsProps {
   joiningChannel: boolean;
   onSkipJoinChannel: () => void;
   onJoinUpdateChannel: () => void | Promise<void>;
-  toast: {
-    show: boolean;
-    message: string;
-    type: "success" | "error" | "info";
-  };
+  toasts: ToastItem[];
+  onDismissToast: (id: string) => void;
+  offline?: boolean;
+  swUpdateReady?: boolean;
+  onReloadForUpdate?: () => void;
+  conflictFile?: File | null;
+  conflictExistingFile?: DriveFile | null;
+  conflictRemainingCount?: number;
+  onResolveConflict?: (action: ConflictResolution, applyToAll: boolean) => void;
+  onCloseConflict?: () => void;
   confirmState: {
     show: boolean;
     title: string;
@@ -75,12 +89,18 @@ export const AppModals: React.FC<AppModalsProps> = ({
   onToggleLike,
   onDownload,
   onClosePreview,
+  hasPrev = false,
+  hasNext = false,
+  onPrevFile,
+  onNextFile,
   previewMoveCopyFile,
   setPreviewMoveCopyFile,
   onMoveFile,
   onCopyFile,
   sharingFile,
+  sharingBundleFiles,
   setSharingFile,
+  onCloseShare,
   receiveShareOpen,
   receiveShareHash,
   workerUrl,
@@ -93,28 +113,43 @@ export const AppModals: React.FC<AppModalsProps> = ({
   joiningChannel,
   onSkipJoinChannel,
   onJoinUpdateChannel,
-  toast,
+  toasts,
+  onDismissToast,
+  offline = false,
+  swUpdateReady = false,
+  onReloadForUpdate,
+  conflictFile = null,
+  conflictExistingFile = null,
+  conflictRemainingCount = 0,
+  onResolveConflict,
+  onCloseConflict,
   confirmState,
   onCloseConfirm,
 }) => (
   <>
     {previewFile && (
-      <Suspense fallback={null}>
-        <PreviewModal
-          key={previewFile.id}
-          file={previewFile}
-          client={client}
-          driveConfig={driveConfig}
-          url={previewUrl}
-          progress={previewProgress}
-          error={previewError}
-          isLiked={favouriteChunks.has(previewFile.manifest.chunks.join(","))}
-          onToggleLike={() => onToggleLike(previewFile)}
-          onOpenMoveCopy={() => setPreviewMoveCopyFile(previewFile)}
-          onDownload={() => onDownload(previewFile)}
-          onClose={onClosePreview}
-        />
-      </Suspense>
+      <ErrorBoundary onReset={onClosePreview}>
+        <Suspense fallback={null}>
+          <PreviewModal
+            key={previewFile.id}
+            file={previewFile}
+            client={client}
+            driveConfig={driveConfig}
+            url={previewUrl}
+            progress={previewProgress}
+            error={previewError}
+            hasPrev={hasPrev}
+            hasNext={hasNext}
+            onPrevFile={onPrevFile}
+            onNextFile={onNextFile}
+            isLiked={favouriteChunks.has(previewFile.manifest.chunks.join(","))}
+            onToggleLike={() => onToggleLike(previewFile)}
+            onOpenMoveCopy={() => setPreviewMoveCopyFile(previewFile)}
+            onDownload={() => onDownload(previewFile)}
+            onClose={onClosePreview}
+          />
+        </Suspense>
+      </ErrorBoundary>
     )}
 
     {previewMoveCopyFile && (
@@ -132,25 +167,32 @@ export const AppModals: React.FC<AppModalsProps> = ({
       />
     )}
 
-    {sharingFile && (
+    {(sharingFile || (sharingBundleFiles && sharingBundleFiles.length > 0)) && (
       <ShareModal
-        file={sharingFile}
+        file={sharingFile || sharingBundleFiles?.[0] || null}
+        bundleFiles={sharingBundleFiles}
         driveConfig={driveConfig}
         authuser={authuser}
-        onClose={() => setSharingFile(null)}
+        onClose={() => {
+          setSharingFile(null);
+          onCloseShare?.();
+        }}
       />
     )}
 
     {receiveShareOpen && (
-      <ReceiveShareModal
-        initialHash={receiveShareHash}
-        workerUrl={workerUrl}
-        driveConfig={driveConfig}
-        topics={topics}
-        activeFolderId={activeFolderId}
-        onClose={onCloseReceiveShare}
-        onSuccess={onReceiveShareSuccess}
-      />
+      <ErrorBoundary onReset={onCloseReceiveShare}>
+        <ReceiveShareModal
+          initialHash={receiveShareHash}
+          workerUrl={workerUrl}
+          driveConfig={driveConfig}
+          topics={topics}
+          activeFolderId={activeFolderId}
+          authuser={authuser}
+          onClose={onCloseReceiveShare}
+          onSuccess={onReceiveShareSuccess}
+        />
+      </ErrorBoundary>
     )}
 
     {renameTarget && (
@@ -195,23 +237,22 @@ export const AppModals: React.FC<AppModalsProps> = ({
       </div>
     </Modal>
 
-    {toast.show && (
-      <div className="fixed top-6 left-1/2 -translate-x-1/2 z-50 animate-slide-down pointer-events-none select-none max-w-[90vw] md:max-w-md w-full px-4">
-        <div className="bg-[var(--bansify-surface-container-high)] rounded-2xl p-4 flex items-center gap-3 border border-[var(--bansify-outline-variant)]/40 shadow-2xl">
-          <div
-            className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
-              toast.type === "success"
-                ? "bg-success/10 text-success"
-                : toast.type === "error"
-                  ? "bg-danger/10 text-danger"
-                  : "bg-[var(--bansify-primary-container)]/10 text-[var(--bansify-primary-container)]"
-            }`}
-          >
-            {toast.type === "success" ? "✓" : toast.type === "error" ? "✕" : "ⓘ"}
-          </div>
-          <p className="text-xs font-bold text-[var(--bansify-on-background)] leading-tight flex-1">{toast.message}</p>
-        </div>
-      </div>
+    <ToastStack
+      toasts={toasts}
+      onDismiss={onDismissToast}
+      offline={offline}
+      swUpdateReady={swUpdateReady}
+      onReloadForUpdate={onReloadForUpdate}
+    />
+
+    {onResolveConflict && onCloseConflict && (
+      <DuplicateConflictModal
+        file={conflictFile}
+        existingFile={conflictExistingFile}
+        remainingCount={conflictRemainingCount}
+        onResolve={onResolveConflict}
+        onClose={onCloseConflict}
+      />
     )}
 
     <Modal open={confirmState.show} onClose={onCloseConfirm} title={confirmState.title}>

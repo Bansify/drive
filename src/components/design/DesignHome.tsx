@@ -19,12 +19,18 @@ interface DesignHomeProps {
   onCreateFolder?: () => void;
   onRenameFolder: (folder: TopicFolder) => void;
   onDeleteFolder: (id: number) => void;
+  onCustomizeFolder?: (folder: TopicFolder) => void;
+  onDropFilesToFolder?: (folderId: number, files: File[]) => void;
+  onMoveFileIdsToFolder?: (folderId: number, fileIds: number[]) => void;
+  onUpload?: () => void;
+  onOpenReceiveShare?: () => void;
   onPreview: (file: DriveFile) => void;
   onRecentContextMenu: (e: React.MouseEvent, file: DriveFile) => void;
 }
 
-function relativeAge(date: number): string {
-  const diff = Date.now() - date;
+function relativeAge(dateSeconds: number): string {
+  const ms = dateSeconds > 100_000_000_000 ? dateSeconds : dateSeconds * 1000;
+  const diff = Math.max(0, Date.now() - ms);
   const mins = Math.floor(diff / 60000);
   if (mins < 1) return "just now";
   if (mins < 60) return `${mins}m ago`;
@@ -33,7 +39,7 @@ function relativeAge(date: number): string {
   const days = Math.floor(hours / 24);
   if (days === 1) return "Yesterday";
   if (days < 30) return `${days}d ago`;
-  return new Date(date).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+  return new Date(ms).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
 }
 
 function fileMeta(file: DriveFile): string {
@@ -112,10 +118,13 @@ export function DesignHome(props: DesignHomeProps) {
   const {
     searchQuery, storageUsedBytes, storageLimitBytes, folders, matchingFiles, favouriteFiles,
     recentFiles, shellSection, starredOnly, foldersOnly,
-    onFolderClick, onCreateFolder, onRenameFolder, onDeleteFolder, onPreview, onRecentContextMenu,
+    onFolderClick, onCreateFolder, onRenameFolder, onDeleteFolder, onCustomizeFolder,
+    onDropFilesToFolder, onMoveFileIdsToFolder, onUpload, onOpenReceiveShare,
+    onPreview, onRecentContextMenu,
   } = props;
 
   const [menuFor, setMenuFor] = React.useState<TopicFolder | null>(null);
+  const [dragOverFolderId, setDragOverFolderId] = React.useState<number | null>(null);
   const menuRef = React.useRef<HTMLDivElement | null>(null);
 
   React.useEffect(() => {
@@ -160,10 +169,43 @@ export function DesignHome(props: DesignHomeProps) {
             <p className="bd-font-body text-[13px] bd-on-variant px-1 py-4">No folders yet. Create your first folder to start organizing.</p>
           ) : (
             <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3">
-              {folders.map((folder, index) => (
-                <div key={folder.id} className="relative bd-card bd-card-hover p-4 flex flex-col justify-between gap-4 min-h-[132px]">
+              {folders.map((folder, index) => {
+                const badgePastel = (folder.colorTag as any) || folderPastel(index);
+                const badgeIcon = folder.iconName || (folder.isTrash ? "delete" : "folder");
+                const isDragTarget = dragOverFolderId === folder.id;
+                return (
+                <div
+                  key={folder.id}
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setDragOverFolderId(folder.id);
+                  }}
+                  onDragLeave={(e) => {
+                    e.stopPropagation();
+                    setDragOverFolderId((prev) => (prev === folder.id ? null : prev));
+                  }}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setDragOverFolderId(null);
+                    const fileIdData = e.dataTransfer?.getData("application/x-bansify-file-ids");
+                    if (fileIdData && onMoveFileIdsToFolder) {
+                      try {
+                        const ids = JSON.parse(fileIdData) as number[];
+                        if (Array.isArray(ids) && ids.length > 0) {
+                          onMoveFileIdsToFolder(folder.id, ids);
+                          return;
+                        }
+                      } catch { /* ignore */ }
+                    }
+                    const dropped = Array.from(e.dataTransfer?.files || []);
+                    if (dropped.length > 0) onDropFilesToFolder?.(folder.id, dropped);
+                  }}
+                  className={`relative bd-card bd-card-hover p-4 flex flex-col justify-between gap-4 min-h-[132px] transition-all ${isDragTarget ? "ring-2 ring-[var(--bansify-primary)] scale-[1.01]" : ""}`}
+                >
                   <div className="flex items-start justify-between gap-2">
-                    <ScallopBadge pastel={folderPastel(index)} size={40} icon="folder" />
+                    <ScallopBadge pastel={badgePastel} size={40} icon={badgeIcon} />
                     <button
                       type="button"
                       aria-label={`More options for ${folder.title}`}
@@ -173,10 +215,15 @@ export function DesignHome(props: DesignHomeProps) {
                       <span className="material-symbols-outlined icon-md">more_vert</span>
                     </button>
                     {menuFor?.id === folder.id && (
-                      <div ref={menuRef} className="absolute right-3 top-12 z-30 bd-surface-high rounded-2xl shadow-xl border bd-outline p-1.5 w-40">
+                      <div ref={menuRef} className="absolute right-3 top-12 z-30 bd-surface-high rounded-2xl shadow-xl border bd-outline p-1.5 w-44">
                         <button type="button" onClick={() => { setMenuFor(null); onRenameFolder(folder); }} className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-[13px] bd-font-body text-[var(--bansify-on-surface)] hover:bg-[var(--bansify-surface-highest)]">
                           <span className="material-symbols-outlined icon-sm">edit</span> Rename
                         </button>
+                        {onCustomizeFolder && (
+                          <button type="button" onClick={() => { setMenuFor(null); onCustomizeFolder(folder); }} className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-[13px] bd-font-body text-[var(--bansify-on-surface)] hover:bg-[var(--bansify-surface-highest)]">
+                            <span className="material-symbols-outlined icon-sm">palette</span> Customize
+                          </button>
+                        )}
                         <button type="button" onClick={() => { setMenuFor(null); onDeleteFolder(folder.id); }} className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-[13px] bd-font-body text-[var(--bansify-error,#BA1A1A)] hover:bg-[var(--bansify-error-container)] hover:text-[var(--bansify-on-error-container)]">
                           <span className="material-symbols-outlined icon-sm">delete</span> Delete
                         </button>
@@ -188,7 +235,8 @@ export function DesignHome(props: DesignHomeProps) {
                     <span className="bd-font-body text-[12px] leading-4 bd-on-variant tabular-nums">{folder.messageCount ?? 0} {(folder.messageCount ?? 0) === 1 ? "item" : "items"}</span>
                   </button>
                 </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </section>
@@ -203,9 +251,25 @@ export function DesignHome(props: DesignHomeProps) {
             <span className="bd-font-mono text-[12px] bd-on-variant tabular-nums">{filesToShow.length} {filesToShow.length === 1 ? "file" : "files"}</span>
           </div>
           {filesToShow.length === 0 ? (
-            <p className="bd-font-body text-[13px] bd-on-variant px-1 py-4">
-              {searching ? "Nothing matches that search yet." : showingStarred ? "Star files to see them here." : "No recent files. Upload something to get started."}
-            </p>
+            <div className="flex flex-col gap-3 px-1 py-4">
+              <p className="bd-font-body text-[13px] bd-on-variant">
+                {searching ? "Nothing matches that search yet." : showingStarred ? "Star files to see them here." : "No recent files. Upload a file or import a share link to get started."}
+              </p>
+              {!searching && !showingStarred && (onUpload || onOpenReceiveShare) && (
+                <div className="flex flex-wrap items-center gap-2">
+                  {onUpload && (
+                    <button type="button" onClick={onUpload} className="bd-pill bd-pill-cyan px-4 py-1.5 text-xs font-semibold cursor-pointer">
+                      Upload file
+                    </button>
+                  )}
+                  {onOpenReceiveShare && (
+                    <button type="button" onClick={onOpenReceiveShare} className="bd-pill bd-pill-ghost px-4 py-1.5 text-xs font-semibold cursor-pointer">
+                      Import share link
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
           ) : (
             <ul className="w-full flex flex-col gap-[2px]">
               {filesToShow.slice(0, 12).map((file, index) => (

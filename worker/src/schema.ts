@@ -49,6 +49,12 @@ export const DRIVE_SCHEMA_STATEMENTS: readonly string[] = [
   )`,
   `CREATE INDEX IF NOT EXISTS idx_drive_shares_owner ON drive_shares(owner_user_id, created_at DESC)`,
   `CREATE INDEX IF NOT EXISTS idx_drive_shares_expires ON drive_shares(expires_at)`,
+  `CREATE TABLE IF NOT EXISTS drive_share_meta (
+    share_id TEXT PRIMARY KEY,
+    max_downloads INTEGER,
+    password_hash TEXT,
+    password_salt TEXT
+  )`,
 ];
 
 export async function ensureSchema(db: D1Database): Promise<void> {

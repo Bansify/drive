@@ -4,6 +4,7 @@ import type { DriveFile, DriveConfig } from "../../types";
 import { formatBytes } from "../../lib/manifest";
 import { FileCardThumbnail } from "./FileCardThumbnail";
 import { FileGridMenu } from "./FileGridMenu";
+import { FileListView } from "./FileListView";
 import { Pagination } from "../ui/Pagination";
 
 interface FileGridProps {
@@ -16,7 +17,7 @@ interface FileGridProps {
   onRename?: (file: DriveFile) => void;
   onDelete?: (file: DriveFile) => void;
   selectedFileIds?: Set<number>;
-  onToggleSelect?: (fileId: number) => void;
+  onToggleSelect?: (fileId: number, shiftKey?: boolean) => void;
   onToggleSelectAll?: () => void;
   favouriteChunks?: Set<string>;
   onToggleLike?: (file: DriveFile) => void;
@@ -24,6 +25,8 @@ interface FileGridProps {
   onOpenMoveCopy?: (files: DriveFile[]) => void;
   onOpenDetails?: (file: DriveFile) => void;
   gridBoxSize?: "small" | "medium" | "large";
+  viewMode?: "grid" | "list";
+  onViewModeChange?: (mode: "grid" | "list") => void;
 }
 
 export function FileGrid({
@@ -44,6 +47,8 @@ export function FileGrid({
   onOpenMoveCopy,
   onOpenDetails,
   gridBoxSize = "large",
+  viewMode = "grid",
+  onViewModeChange,
 }: FileGridProps) {
   const [pageState, setPageState] = useState<{ filesRef: DriveFile[]; page: number }>({
     filesRef: files,
@@ -200,6 +205,24 @@ export function FileGrid({
           <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--bansify-on-surface-variant)]">
             Select All
           </span>
+          {onViewModeChange && (
+            <div className="flex items-center bg-[var(--bansify-surface-container)] rounded-full p-0.5 border border-[var(--bansify-outline-variant)]/25 ml-2">
+              <button
+                type="button"
+                onClick={() => onViewModeChange("grid")}
+                className={`px-2 py-0.5 rounded-full text-[11px] font-semibold cursor-pointer ${viewMode === "grid" ? "bg-[var(--bansify-primary-container)] text-[var(--bansify-on-primary-container)]" : "text-[var(--bansify-on-surface-variant)]"}`}
+              >
+                Grid
+              </button>
+              <button
+                type="button"
+                onClick={() => onViewModeChange("list")}
+                className={`px-2 py-0.5 rounded-full text-[11px] font-semibold cursor-pointer ${viewMode === "list" ? "bg-[var(--bansify-primary-container)] text-[var(--bansify-on-primary-container)]" : "text-[var(--bansify-on-surface-variant)]"}`}
+              >
+                List
+              </button>
+            </div>
+          )}
         </div>
         {selectedFileIds.size > 0 && (
           <div className="flex items-center gap-2">
@@ -224,6 +247,18 @@ export function FileGrid({
         )}
       </div>
 
+      {viewMode === "list" ? (
+        <FileListView
+          files={paginatedFiles}
+          selectedFileIds={selectedFileIds}
+          favouriteChunks={favouriteChunks}
+          onPreview={onPreview}
+          onDownload={onDownload}
+          onToggleSelect={onToggleSelect}
+          onToggleLike={onToggleLike}
+          onContextMenu={handleContextMenu}
+        />
+      ) : (
       <div className="space-y-8 pb-6">
         {sections.map(({ key, sectionFiles, label, startIdx }) => {
           return (
@@ -270,6 +305,11 @@ export function FileGrid({
                   return (
                     <div
                       key={file.id}
+                      draggable
+                      onDragStart={(e) => {
+                        const dragIds = isSelected ? Array.from(selectedFileIds) : [file.id];
+                        e.dataTransfer?.setData("application/x-bansify-file-ids", JSON.stringify(dragIds));
+                      }}
                       className={`group relative bg-[var(--bansify-surface-container)] ${cardRoundClass} ${cardPadding} flex flex-col justify-between transition-all duration-200 ease-out border select-none cursor-pointer hover:shadow-md hover:shadow-black/5 dark:hover:shadow-black/30 hover:-translate-y-0.5 ${
                         isSelected
                           ? "border-[var(--bansify-primary)] ring-2 ring-[var(--bansify-primary)]/30 bg-[var(--bansify-primary)]/5"
@@ -294,7 +334,7 @@ export function FileGrid({
                           onClick={(e) => e.stopPropagation()}
                         >
                           <button
-                            onClick={() => onToggleSelect?.(file.id)}
+                            onClick={(e) => onToggleSelect?.(file.id, e.shiftKey)}
                             className={`${checkBtnSize} rounded-full border flex items-center justify-center transition-all duration-200 ${
                               isSelected
                                 ? "bg-[var(--bansify-primary)] border-[var(--bansify-primary)] text-[var(--bansify-on-primary)] shadow-md scale-100"
@@ -380,6 +420,7 @@ export function FileGrid({
           );
         })}
       </div>
+      )}
 
       {totalPages > 1 && (
         <Pagination

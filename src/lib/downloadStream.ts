@@ -5,7 +5,7 @@ import { getHelperClient } from "./client";
 import { getCachedRange, getCachedBytes, appendCachedData } from "./cache";
 import {
   messageCache, getErrorMessage, getFloodWaitSeconds,
-  mimeTypeFromName, getPeerInput, triggerBackgroundPrefetch,
+  mimeTypeFromName, getPeerInput, triggerBackgroundPrefetch, cancelPrefetch, setCachedMessage,
 } from "./downloadHelpers";
 import { downloadChunkToCache } from "./downloadActions";
 
@@ -64,10 +64,8 @@ export async function handleStreamRequest(
   if (!port) return;
 
   const file = files.find((f) => f.id.toString() === fileId);
-  if (!file) {
-    port.postMessage({ type: "ERROR", error: "File not found" });
-    return;
-  }
+  if (!file) { port.postMessage({ type: "ERROR", error: "File not found" }); return; }
+  cancelPrefetch(fileId);
 
   if (file.size <= 0) {
     port.postMessage({
@@ -289,7 +287,7 @@ export async function handleStreamRequest(
       const messages = await client.getMessages(getPeerInput(config), [msgId]);
       if (!messages.length || !messages[0]) return null;
       message = messages[0];
-      messageCache.set(msgId, message);
+      setCachedMessage(msgId, message);
       return message;
     } catch {
       return null;

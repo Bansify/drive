@@ -2,8 +2,11 @@
 # a deploy (the service worker handles offline), so they revalidate every time.
 /*
   X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
   Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()
   Cache-Control: public, max-age=0, must-revalidate
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://accounts.bansify.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https://*.bansify.com https://t.me https://*.telegram.org; media-src 'self' blob: data:; frame-src 'self' blob:; object-src 'self' blob:; connect-src 'self' wss://*.web.telegram.org https://*.telegram.org https://api.bansify.com https://accounts.bansify.com https://*.bansify.com; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self' https://accounts.bansify.com
 
 /index.html
   Cache-Control: public, max-age=0, must-revalidate
