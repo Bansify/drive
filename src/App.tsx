@@ -1,6 +1,6 @@
 import { useEffect, useState, useCallback, useRef, useMemo, Suspense, lazy } from "react";
 import { useAuth } from "./hooks/useAuth";
-import { useDrive } from "./hooks/useDrive";
+import { useDrive, useDriveBootVerify } from "./hooks/useDrive";
 import { useFiles } from "./hooks/useFiles";
 import { VaultSyncBanner } from "./components/auth/StartupStatusView";
 import { PreAuthScreen } from "./components/auth/PreAuthScreen";
@@ -19,7 +19,6 @@ import { useShellNav } from "./hooks/useShellNav";
 import { useSsoSessionActions } from "./hooks/useSsoSessionActions";
 
 const Dashboard = lazy(() => import("./components/drive/Dashboard").then((m) => ({ default: m.Dashboard })));
-
 const AppModals = lazy(() => import("./components/drive/AppModals").then((m) => ({ default: m.AppModals })));
 
 export default function App() {
@@ -32,9 +31,20 @@ export default function App() {
   } = useAuth();
 
   const {
-    driveConfig, topics, syncing, syncStatus, hydrateCachedDrive,
+    driveConfig, topics, syncing, syncStatus, hydrateCachedDrive, verifyOrRecoverDrive,
     initDrive, addFolder, removeFolder, renameFolder, filterTopics, resetDrive,
   } = useDrive();
+
+  const [activeFolderId, setActiveFolderId] = useState<number | null>(null);
+  const [toast, setToast] = useState<{ show: boolean; message: string; type: "success" | "error" | "info" }>({
+    show: false, message: "", type: "info",
+  });
+  const toastTimeoutRef = useRef<number | null>(null);
+  const triggerToast = useCallback((message: string, type: "success" | "error" | "info" = "info") => {
+    if (toastTimeoutRef.current) window.clearTimeout(toastTimeoutRef.current);
+    setToast({ show: true, message, type });
+    toastTimeoutRef.current = window.setTimeout(() => setToast((t) => ({ ...t, show: false })), 4000);
+  }, []);
 
   const {
     files, loadingFiles, uploads, downloadProgress, loadFiles, uploadFile,
@@ -42,11 +52,18 @@ export default function App() {
     renameFile, filterFiles, indexing, indexAllFolders,
     getRecentFiles, getAllFiles, deleteFilesBatch, moveFilesBatch, copyFilesBatch,
     favouriteFiles, loadFavourites, toggleFavourite, resetFiles,
-  } = useFiles();
+  } = useFiles({
+    getTopicTitle: (id) => topics.find((t) => t.id === id)?.title,
+    onRecoverDeletedDrive: (tgClient, failedConfig, topicTitle) =>
+      verifyOrRecoverDrive(tgClient, { failedChatId: failedConfig.chatId, requiredTopicTitle: topicTitle }),
+    onDriveRecoveredDuringOp: (nextTopicId) => {
+      if (typeof nextTopicId === "number") setActiveFolderId((prev) => (prev !== null ? nextTopicId : prev));
+      triggerToast("Previous Drive group was unavailable on Telegram. Created a new Drive group automatically.", "info");
+    },
+  });
 
   const [booting, setBooting] = useState(true);
   const [manualRelinkOpen, setManualRelinkOpen] = useState(false);
-  const [activeFolderId, setActiveFolderId] = useState<number | null>(null);
   const [shellSection, setShellSection] = useState<string>("my-drive");
   const [navOpen, setNavOpen] = useState(false);
   const [settingsSignal, setSettingsSignal] = useState<number>(0);
@@ -55,7 +72,6 @@ export default function App() {
   const [ssoUser, setSsoUser] = useState<GothwadSsoUser | null>(null);
   const [ssoAccounts, setSsoAccounts] = useState<GothwadAccountItem[]>([]);
   const [ssoActiveId, setSsoActiveId] = useState<string | null>(null);
-
   const [previewFile, setPreviewFile] = useState<DriveFile | null>(null);
   const [previewMoveCopyFile, setPreviewMoveCopyFile] = useState<DriveFile | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
@@ -65,24 +81,11 @@ export default function App() {
   const previewUrlRef = useRef<string | null>(null);
   const previewRequestId = useRef(0);
   const previewAbortControllerRef = useRef<AbortController | null>(null);
-
   useEffect(() => { previewFileRef.current = previewFile; }, [previewFile]);
   useEffect(() => { previewUrlRef.current = previewUrl; }, [previewUrl]);
-
   const revokePreviewBlobUrl = useCallback(() => {
     if (previewUrlRef.current?.startsWith("blob:")) URL.revokeObjectURL(previewUrlRef.current);
     previewUrlRef.current = null;
-  }, []);
-
-  const [toast, setToast] = useState<{ show: boolean; message: string; type: "success" | "error" | "info" }>({
-    show: false, message: "", type: "info",
-  });
-  const toastTimeoutRef = useRef<number | null>(null);
-
-  const triggerToast = useCallback((message: string, type: "success" | "error" | "info" = "info") => {
-    if (toastTimeoutRef.current) window.clearTimeout(toastTimeoutRef.current);
-    setToast({ show: true, message, type });
-    toastTimeoutRef.current = window.setTimeout(() => setToast((t) => ({ ...t, show: false })), 4000);
   }, []);
 
   const [fileSharingEnabled, setFileSharingEnabled] = useState<boolean>(() => localStorage.getItem("tg_file_sharing_enabled") === "true");
@@ -183,9 +186,14 @@ export default function App() {
     return () => navigator.serviceWorker?.removeEventListener("message", handler);
   }, [client, driveConfig, files, getAllFiles]);
 
-  useEffect(() => {
-    if (connected && client && !driveConfig && !syncing) void initDrive(client);
-  }, [connected, client, driveConfig, syncing, initDrive]);
+  useDriveBootVerify({
+    connected, client, driveConfig, syncing, initDrive, verifyOrRecoverDrive,
+    onGroupRecovered: () => {
+      setActiveFolderId(null);
+      resetFiles();
+      triggerToast("Previous Drive group was unavailable on Telegram. Created a new Drive group automatically.", "info");
+    },
+  });
 
   useEffect(() => {
     if (!client || !driveConfig || topics.length === 0 || indexing) return;

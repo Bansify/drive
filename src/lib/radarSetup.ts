@@ -166,8 +166,14 @@ export async function createDriveGroup(
   } catch (e) {
     console.warn("Failed to fetch user in createDriveGroup:", e);
   }
-  const userDriveKey = `${LS_DRIVE}_${userId}`;
-  localStorage.setItem(userDriveKey, JSON.stringify(config));
+  try {
+    if (typeof localStorage !== "undefined") {
+      const userDriveKey = `${LS_DRIVE}_${userId}`;
+      localStorage.setItem(userDriveKey, JSON.stringify(config));
+    }
+  } catch {
+    // ignore storage quota errors
+  }
 
   return config;
 }

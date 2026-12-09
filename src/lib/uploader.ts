@@ -1,9 +1,52 @@
 import { TelegramClient } from "@mtcute/web";
 import type { UploadProgress, DriveConfig } from "../types";
 import { buildManifest } from "./manifest";
-import { getHelperClient } from "./client";
-import { ensureConnected } from "./client";
+import { getHelperClient, ensureConnected } from "./client";
 import { generateAnyThumbnail } from "./thumbnailGenerators";
+import { checkDriveGroupHealth } from "./radar";
+import {
+  DriveGroupMissingError,
+  TopicMissingError,
+  extractTelegramErrorText,
+  isAbortError,
+  isDriveGroupMissingError,
+  isTopicMissingError,
+} from "./driveErrors";
+
+function renderScaledThumbnail(
+  source: HTMLVideoElement | HTMLImageElement,
+  srcWidth: number,
+  srcHeight: number,
+  fallbackWidth: number,
+  fallbackHeight: number
+): Promise<Blob | null> {
+  const maxDim = 640;
+  let width = srcWidth || fallbackWidth;
+  let height = srcHeight || fallbackHeight;
+
+  if (width > maxDim || height > maxDim) {
+    if (width > height) {
+      height = Math.round((height * maxDim) / width);
+      width = maxDim;
+    } else {
+      width = Math.round((width * maxDim) / height);
+      height = maxDim;
+    }
+  }
+
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return Promise.resolve(null);
+
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(source, 0, 0, width, height);
+  return new Promise((resolve) => {
+    canvas.toBlob((blob) => resolve(blob), "image/jpeg", 0.9);
+  });
+}
 
 export async function generateVideoThumbnail(file: File | Blob): Promise<Blob | null> {
   return new Promise((resolve) => {
@@ -13,59 +56,20 @@ export async function generateVideoThumbnail(file: File | Blob): Promise<Blob | 
     video.muted = true;
     video.playsInline = true;
 
-    const timeout = setTimeout(() => {
+    const finish = (blob: Blob | null) => {
+      clearTimeout(timeout);
       URL.revokeObjectURL(url);
-      resolve(null);
-    }, 5000);
+      resolve(blob);
+    };
+    const timeout = setTimeout(() => finish(null), 5000);
 
     video.onloadeddata = () => {
       video.currentTime = Math.min(1.0, video.duration / 2 || 0);
     };
-
     video.onseeked = () => {
-      clearTimeout(timeout);
-      const canvas = document.createElement("canvas");
-      const maxDim = 640;
-      let width = video.videoWidth || 640;
-      let height = video.videoHeight || 360;
-
-      if (width > maxDim || height > maxDim) {
-        if (width > height) {
-          height = Math.round((height * maxDim) / width);
-          width = maxDim;
-        } else {
-          width = Math.round((width * maxDim) / height);
-          height = maxDim;
-        }
-      }
-
-      canvas.width = width;
-      canvas.height = height;
-      const ctx = canvas.getContext("2d");
-      if (!ctx) {
-        URL.revokeObjectURL(url);
-        resolve(null);
-        return;
-      }
-
-      ctx.imageSmoothingEnabled = true;
-      ctx.imageSmoothingQuality = "high";
-      ctx.drawImage(video, 0, 0, width, height);
-      canvas.toBlob(
-        (blob) => {
-          URL.revokeObjectURL(url);
-          resolve(blob);
-        },
-        "image/jpeg",
-        0.9
-      );
+      void renderScaledThumbnail(video, video.videoWidth, video.videoHeight, 640, 360).then(finish);
     };
-
-    video.onerror = () => {
-      clearTimeout(timeout);
-      URL.revokeObjectURL(url);
-      resolve(null);
-    };
+    video.onerror = () => finish(null);
   });
 }
 
@@ -75,55 +79,17 @@ export async function generateImageThumbnail(file: File | Blob): Promise<Blob | 
     const url = URL.createObjectURL(file);
     img.src = url;
 
-    const timeout = setTimeout(() => {
+    const finish = (blob: Blob | null) => {
+      clearTimeout(timeout);
       URL.revokeObjectURL(url);
-      resolve(null);
-    }, 5000);
+      resolve(blob);
+    };
+    const timeout = setTimeout(() => finish(null), 5000);
 
     img.onload = () => {
-      clearTimeout(timeout);
-      const canvas = document.createElement("canvas");
-      const maxDim = 640;
-      let width = img.width || 640;
-      let height = img.height || 640;
-
-      if (width > maxDim || height > maxDim) {
-        if (width > height) {
-          height = Math.round((height * maxDim) / width);
-          width = maxDim;
-        } else {
-          width = Math.round((width * maxDim) / height);
-          height = maxDim;
-        }
-      }
-
-      canvas.width = width;
-      canvas.height = height;
-      const ctx = canvas.getContext("2d");
-      if (!ctx) {
-        URL.revokeObjectURL(url);
-        resolve(null);
-        return;
-      }
-
-      ctx.imageSmoothingEnabled = true;
-      ctx.imageSmoothingQuality = "high";
-      ctx.drawImage(img, 0, 0, width, height);
-      canvas.toBlob(
-        (blob) => {
-          URL.revokeObjectURL(url);
-          resolve(blob);
-        },
-        "image/jpeg",
-        0.9
-      );
+      void renderScaledThumbnail(img, img.width, img.height, 640, 640).then(finish);
     };
-
-    img.onerror = () => {
-      clearTimeout(timeout);
-      URL.revokeObjectURL(url);
-      resolve(null);
-    };
+    img.onerror = () => finish(null);
   });
 }
 
@@ -257,7 +223,7 @@ export async function uploadFile(
   const emitProgress = () => {
     const totalUploadedBytes = chunkProgress.reduce((a, b) => a + b, 0);
     const elapsedSeconds = Math.max((performance.now() - startedAt) / 1000, 0.001);
-    const speedBps = totalUploadedBytes / elapsedSeconds;
+    const speedBps = totalUploadedBytes > 0 ? totalUploadedBytes / elapsedSeconds : 0;
 
     onProgress?.({
       fileId: finalFileId,
@@ -272,7 +238,7 @@ export async function uploadFile(
     });
   };
 
-  const progressInterval = setInterval(emitProgress, 250);
+  let progressInterval: ReturnType<typeof setInterval> | null = null;
 
   let abortPromise: Promise<never> | null = null;
   let abortHandler: (() => void) | null = null;
@@ -288,12 +254,26 @@ export async function uploadFile(
       throw new DOMException("Upload cancelled", "AbortError");
     }
 
+    if (!config?.chatId || !Number.isFinite(chatIdNumber)) {
+      throw new DriveGroupMissingError("CHAT_ID_INVALID", config?.chatId);
+    }
+
+    if (typeof (client as any).getFullChat === "function" || typeof (client as any).call === "function") {
+      await ensureConnected();
+      const health = await checkDriveGroupHealth(client, config);
+      if (health.status === "missing") {
+        throw new DriveGroupMissingError(health.reason, config.chatId);
+      }
+    }
+
+    progressInterval = setInterval(emitProgress, 250);
     emitProgress();
     const { segments } = getDynamicUploadConcurrency();
 
     // Start background thumbnail upload in parallel with chunk upload tasks
     const thumbPromise = (async (): Promise<number | undefined> => {
       try {
+        if (typeof document === "undefined") return undefined;
         const thumbBlob = await generateAnyThumbnail(file, file.name);
         if (!thumbBlob) return undefined;
 
@@ -340,7 +320,7 @@ export async function uploadFile(
         try {
           currentStatus = "uploading";
           await ensureConnected();
-          const activeClient = await getHelperClient(i % 6);
+          const activeClient = i % 6 === 0 ? client : await getHelperClient(i % 6);
           const msgId = await uploadChunk(
             activeClient,
             chatIdNumber,
@@ -361,8 +341,26 @@ export async function uploadFile(
           chunkProgress[i] = blob.size;
           return { index: i, msgId };
         } catch (err: unknown) {
-          if (signal?.aborted) {
-            throw new DOMException("Upload cancelled", "AbortError");
+          if (signal?.aborted || isAbortError(err)) {
+            throw err instanceof Error ? err : new DOMException("Upload cancelled", "AbortError");
+          }
+          if (isDriveGroupMissingError(err)) {
+            chunkProgress.fill(0);
+            currentStatus = "error";
+            currentError = getErrorMessage(err);
+            emitProgress();
+            throw err instanceof DriveGroupMissingError
+              ? err
+              : new DriveGroupMissingError(extractTelegramErrorText(err), config.chatId, err);
+          }
+          if (isTopicMissingError(err)) {
+            chunkProgress.fill(0);
+            currentStatus = "error";
+            currentError = getErrorMessage(err);
+            emitProgress();
+            throw err instanceof TopicMissingError
+              ? err
+              : new TopicMissingError(extractTelegramErrorText(err), topicId, err);
           }
           const floodWaitSeconds = getFloodWaitSeconds(err);
           if (floodWaitSeconds !== null) {
@@ -409,9 +407,14 @@ export async function uploadFile(
     emitProgress();
 
     // Await background thumbnail completion with a safety timeout fallback
+    let thumbTimeoutId: ReturnType<typeof setTimeout> | null = null;
     const thumbMsgId = await Promise.race([
-      thumbPromise,
-      new Promise<undefined>((r) => setTimeout(() => r(undefined), 10000)),
+      thumbPromise.finally(() => {
+        if (thumbTimeoutId !== null) clearTimeout(thumbTimeoutId);
+      }),
+      new Promise<undefined>((r) => {
+        thumbTimeoutId = setTimeout(() => r(undefined), 10000);
+      }),
     ]);
 
     const manifestJson = buildManifest(file.name, file.size, chunkMsgIds, thumbMsgId, uploadChunkSize);
@@ -423,20 +426,35 @@ export async function uploadFile(
     currentStatus = "done";
     emitProgress();
   } catch (err: unknown) {
-    const isAbort =
-      signal?.aborted ||
-      (err instanceof DOMException && err.name === "AbortError") ||
-      (err instanceof Error && err.message === "Upload cancelled");
+    const isAbort = Boolean(signal?.aborted || isAbortError(err));
+    const groupMissing = !isAbort && isDriveGroupMissingError(err);
+    const topicMissing = !isAbort && isTopicMissingError(err);
+
     if (isAbort) {
+      chunkProgress.fill(0);
       currentStatus = "error";
       currentError = "Upload cancelled";
       emitProgress();
+    } else {
+      if (groupMissing || topicMissing) {
+        chunkProgress.fill(0);
+      }
+      currentStatus = "error";
+      currentError = getErrorMessage(err);
+      emitProgress();
     }
 
-    if (uploadedMsgIds.length > 0) {
+    if (uploadedMsgIds.length > 0 && !groupMissing) {
       client.deleteMessagesById(chatIdNumber, uploadedMsgIds).catch((deleteErr) => {
         console.warn("Failed to delete orphaned chunks after cancellation:", deleteErr);
       });
+    }
+
+    if (groupMissing && !(err instanceof DriveGroupMissingError)) {
+      throw new DriveGroupMissingError(extractTelegramErrorText(err), config.chatId, err);
+    }
+    if (topicMissing && !(err instanceof TopicMissingError)) {
+      throw new TopicMissingError(extractTelegramErrorText(err), topicId, err);
     }
 
     throw err;
@@ -444,6 +462,8 @@ export async function uploadFile(
     if (signal && abortHandler) {
       signal.removeEventListener("abort", abortHandler);
     }
-    clearInterval(progressInterval);
+    if (progressInterval) {
+      clearInterval(progressInterval);
+    }
   }
 }

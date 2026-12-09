@@ -3,39 +3,37 @@ import { TelegramClient } from "@mtcute/web";
 import {
   listFilesInTopic,
   deleteDriveFile,
-  downloadFile as downloadFileLib,
   normalizeRenamedFileName,
   renameDriveFile,
 } from "../lib/downloader";
 import { uploadFile as uploadFileLib, getUploadChunkSize } from "../lib/uploader";
 import { ensureConnected } from "../lib/client";
-import type { DriveFile, UploadProgress, DriveConfig, DownloadProgress } from "../types";
+import { isDriveGroupMissingError } from "../lib/driveErrors";
+import { executeUploadWithRecovery, resolveTargetTopicId } from "../lib/driveRecovery";
+import type { DriveFile, UploadProgress, DriveConfig, TopicFolder } from "../types";
 import { loadTopicFilesFromDB, saveTopicFilesToDB, deleteTopicFilesFromDB } from "../lib/db";
 import { useFileTransfer } from "./useFileTransfer";
+import { useFileDownloads } from "./useFileDownloads";
 
-async function runWithConcurrency<T>(
-  tasks: (() => Promise<T>)[],
-  concurrency: number
-): Promise<T[]> {
-  const results: T[] = [];
-  let index = 0;
-  async function worker() {
-    while (index < tasks.length) {
-      const current = index++;
-      results[current] = await tasks[current]();
-    }
-  }
-  await Promise.all(
-    Array.from({ length: Math.min(concurrency, tasks.length) }).map(() => worker())
-  );
-  return results;
+export interface UseFilesOptions {
+  getTopicTitle?: (topicId: number) => string | undefined;
+  onRecoverDeletedDrive?: (
+    client: TelegramClient,
+    failedConfig: DriveConfig,
+    topicTitle?: string | null
+  ) => Promise<{ config: DriveConfig; topics: TopicFolder[]; recovered: boolean } | null>;
+  onDriveRecoveredDuringOp?: (nextTopicId?: number) => void;
 }
 
-export function useFiles() {
+export function useFiles(options?: UseFilesOptions) {
+  const optionsRef = useRef<UseFilesOptions | undefined>(options);
+  useEffect(() => {
+    optionsRef.current = options;
+  }, [options]);
+
   const [files, setFiles] = useState<DriveFile[]>([]);
   const [loadingFiles, setLoadingFiles] = useState(false);
   const [uploads, setUploads] = useState<UploadProgress[]>([]);
-  const [downloadProgress, setDownloadProgress] = useState<DownloadProgress | null>(null);
   const fileCache = useRef<Map<number, DriveFile[]>>(new Map());
   const activeTopicIdRef = useRef<number | null>(null);
   const uploadQueue = useRef<(() => Promise<void>)[]>([]);
@@ -44,10 +42,9 @@ export function useFiles() {
   const processQueueRef = useRef<() => void>(() => {});
 
   const uploadAbortControllers = useRef<Map<string, AbortController>>(new Map());
-  const downloadAbortControllers = useRef<Map<string, AbortController>>(new Map());
-  const batchAbortController = useRef<AbortController | null>(null);
 
   const transfer = useFileTransfer(fileCache, activeTopicIdRef, setFiles);
+  const downloads = useFileDownloads();
 
   const loadFiles = useCallback(
     async (
@@ -75,7 +72,25 @@ export function useFiles() {
         }
         await ensureConnected();
         const existing = force ? null : fileCache.current.get(topicId);
-        const result = await listFilesInTopic(client, config, topicId, existing);
+        let result: DriveFile[];
+        try {
+          result = await listFilesInTopic(client, config, topicId, existing);
+        } catch (err) {
+          const recover = optionsRef.current?.onRecoverDeletedDrive;
+          if (!isDriveGroupMissingError(err) || !recover) throw err;
+          void deleteTopicFilesFromDB(topicId, config.chatId);
+          fileCache.current.clear();
+          const topicTitle = optionsRef.current?.getTopicTitle?.(topicId);
+          const recovered = await recover(client, config, topicTitle);
+          if (!recovered) throw err;
+          const nextTopicId = resolveTargetTopicId(recovered.topics, topicTitle, topicId);
+          optionsRef.current?.onDriveRecoveredDuringOp?.(nextTopicId);
+          result = await listFilesInTopic(client, recovered.config, nextTopicId, null);
+          fileCache.current.set(nextTopicId, result);
+          void saveTopicFilesToDB(nextTopicId, result, recovered.config.chatId);
+          setFiles(result);
+          return;
+        }
         fileCache.current.set(topicId, result);
         void saveTopicFilesToDB(topicId, result, config.chatId);
         setFiles(result);
@@ -116,44 +131,85 @@ export function useFiles() {
       const controller = new AbortController();
       uploadAbortControllers.current.set(fileId, controller);
 
+      const totalChunks = Math.ceil(file.size / getUploadChunkSize(file.size));
       setUploads((prev) => [
         ...prev,
         {
           fileId,
           fileName: file.name,
-          totalChunks: Math.ceil(file.size / getUploadChunkSize(file.size)),
+          totalChunks,
           uploadedChunks: 0,
           totalBytes: file.size,
           uploadedBytes: 0,
+          speedBps: 0,
           status: "preparing",
         },
       ]);
 
-      return new Promise<void>((resolve, reject) => {
+      const updateProgress = (progress: UploadProgress) => {
+        setUploads((prev) => {
+          const idx = prev.findIndex((u) => u.fileId === progress.fileId);
+          if (idx >= 0) {
+            const copy = [...prev];
+            copy[idx] = progress;
+            return copy;
+          }
+          return [...prev, progress];
+        });
+      };
+
+      return new Promise<{ config: DriveConfig; topicId: number; recovered: boolean }>((resolve, reject) => {
         const task = async () => {
+          let activeConfig = config;
+          let activeTopicId = topicId;
+          let didUploadSucceed = false;
           try {
             await ensureConnected();
-            await uploadFileLib(
+            const topicTitle = optionsRef.current?.getTopicTitle?.(topicId);
+            const outcome = await executeUploadWithRecovery({
               client,
               config,
               topicId,
+              topicTitle,
               file,
-              (progress) => {
-                setUploads((prev) => {
-                  const idx = prev.findIndex((u) => u.fileId === progress.fileId);
-                  if (idx >= 0) {
-                    const copy = [...prev];
-                    copy[idx] = progress;
-                    return copy;
-                  }
-                  return [...prev, progress];
+              fileId,
+              signal: controller.signal,
+              onProgress: updateProgress,
+              onResetForRecovery: () => {
+                fileCache.current.clear();
+                updateProgress({
+                  fileId,
+                  fileName: file.name,
+                  totalChunks,
+                  uploadedChunks: 0,
+                  totalBytes: file.size,
+                  uploadedBytes: 0,
+                  speedBps: 0,
+                  status: "preparing",
                 });
               },
-              fileId,
-              controller.signal
-            );
-            resolve();
+              uploadFn: uploadFileLib,
+              recoverDrive: optionsRef.current?.onRecoverDeletedDrive,
+            });
+            activeConfig = outcome.config;
+            activeTopicId = outcome.topicId;
+            didUploadSucceed = true;
+            if (outcome.recovered) {
+              optionsRef.current?.onDriveRecoveredDuringOp?.(outcome.topicId);
+            }
+            resolve(outcome);
           } catch (err) {
+            updateProgress({
+              fileId,
+              fileName: file.name,
+              totalChunks,
+              uploadedChunks: 0,
+              totalBytes: file.size,
+              uploadedBytes: 0,
+              speedBps: 0,
+              status: "error",
+              error: err instanceof Error ? err.message : "Upload failed",
+            });
             reject(err);
           } finally {
             uploadAbortControllers.current.delete(fileId);
@@ -161,9 +217,9 @@ export function useFiles() {
               setUploads((prev) => prev.filter((u) => u.status === "uploading" || u.status === "preparing"));
             }, 2000);
 
-            if (!controller.signal.aborted) {
-              fileCache.current.delete(topicId);
-              await loadFiles(client, config, topicId, true);
+            if (!controller.signal.aborted && didUploadSucceed) {
+              fileCache.current.delete(activeTopicId);
+              await loadFiles(client, activeConfig, activeTopicId, true).catch(() => {});
             }
           }
         };
@@ -191,146 +247,6 @@ export function useFiles() {
         setUploads((prev) => prev.filter((u) => u.fileId !== fileId));
       }, 2000);
     }
-  }, []);
-
-  const downloadFile = useCallback(
-    async (client: TelegramClient, config: DriveConfig, file: DriveFile) => {
-      downloadAbortControllers.current.forEach((controller) => controller.abort());
-      downloadAbortControllers.current.clear();
-      const controller = new AbortController();
-      const downloadId = `${file.id}-${Date.now()}`;
-      downloadAbortControllers.current.set(downloadId, controller);
-      const startedAt = performance.now();
-
-      setDownloadProgress({
-        name: file.name,
-        progress: 0,
-        downloadedBytes: 0,
-        totalBytes: file.size,
-        speedBps: 0,
-      });
-      try {
-        await ensureConnected();
-        await downloadFileLib(
-          client,
-          config,
-          file.manifest,
-          (downloaded, total) => {
-            const elapsedSeconds = Math.max((performance.now() - startedAt) / 1000, 0.001);
-            setDownloadProgress({
-              name: file.name,
-              progress: total > 0 ? Math.round((downloaded / total) * 100) : 0,
-              downloadedBytes: downloaded,
-              totalBytes: total,
-              speedBps: downloaded / elapsedSeconds,
-            });
-          },
-          controller.signal
-        );
-      } catch (err) {
-        console.error("Download failed:", err);
-      } finally {
-        downloadAbortControllers.current.delete(downloadId);
-        setDownloadProgress(null);
-      }
-    },
-    []
-  );
-
-  const downloadFilesBatch = useCallback(
-    async (client: TelegramClient, config: DriveConfig, filesToDownload: DriveFile[]) => {
-      if (filesToDownload.length === 0) return;
-
-      if (batchAbortController.current) {
-        batchAbortController.current.abort();
-      }
-      const masterController = new AbortController();
-      batchAbortController.current = masterController;
-      const signal = masterController.signal;
-
-      downloadAbortControllers.current.forEach((controller) => controller.abort());
-      downloadAbortControllers.current.clear();
-
-      const totalBytes = filesToDownload.reduce((sum, file) => sum + file.size, 0);
-      const downloadedById = new Map<number, number>();
-      const startedAt = performance.now();
-      const label = `${filesToDownload.length} files`;
-
-      const emitProgress = () => {
-        const downloadedBytes = Array.from(downloadedById.values()).reduce((sum, bytes) => sum + bytes, 0);
-        const elapsedSeconds = Math.max((performance.now() - startedAt) / 1000, 0.001);
-        setDownloadProgress({
-          name: label,
-          progress: totalBytes > 0 ? Math.round((downloadedBytes / totalBytes) * 100) : 0,
-          downloadedBytes,
-          totalBytes,
-          speedBps: downloadedBytes / elapsedSeconds,
-        });
-      };
-
-      setDownloadProgress({
-        name: label,
-        progress: 0,
-        downloadedBytes: 0,
-        totalBytes,
-        speedBps: 0,
-      });
-
-      const tasks = filesToDownload.map((file) => async () => {
-        if (signal.aborted) return;
-        const downloadId = `${file.id}-${Date.now()}`;
-        const controller = new AbortController();
-        downloadAbortControllers.current.set(downloadId, controller);
-        const onMasterAbort = () => controller.abort();
-        signal.addEventListener("abort", onMasterAbort);
-
-        try {
-          await ensureConnected();
-          await downloadFileLib(
-            client,
-            config,
-            file.manifest,
-            (downloaded) => {
-              downloadedById.set(file.id, downloaded);
-              emitProgress();
-            },
-            controller.signal
-          );
-        } catch (err) {
-          console.error(`Download failed for ${file.name}:`, err);
-        } finally {
-          signal.removeEventListener("abort", onMasterAbort);
-          downloadAbortControllers.current.delete(downloadId);
-        }
-      });
-
-      let abortHandler: (() => void) | null = null;
-      const abortPromise = new Promise<never>((_, reject) => {
-        abortHandler = () => reject(new DOMException("Download aborted", "AbortError"));
-        signal.addEventListener("abort", abortHandler);
-      });
-
-      try {
-        const batchPromise = runWithConcurrency(tasks, 3);
-        await Promise.race([batchPromise, abortPromise]);
-      } catch (err) {
-        console.warn("Batch download aborted:", err);
-      } finally {
-        if (abortHandler) signal.removeEventListener("abort", abortHandler);
-        setDownloadProgress(null);
-        batchAbortController.current = null;
-      }
-    },
-    []
-  );
-
-  const cancelDownload = useCallback(() => {
-    if (batchAbortController.current) {
-      batchAbortController.current.abort();
-    }
-    downloadAbortControllers.current.forEach((controller) => controller.abort());
-    downloadAbortControllers.current.clear();
-    setDownloadProgress(null);
   }, []);
 
   const deleteFile = useCallback(
@@ -390,22 +306,19 @@ export function useFiles() {
     []
   );
 
+  const { resetDownloads } = downloads;
   const resetFiles = useCallback(() => {
     uploadAbortControllers.current.forEach((c) => c.abort());
     uploadAbortControllers.current.clear();
-    downloadAbortControllers.current.forEach((c) => c.abort());
-    downloadAbortControllers.current.clear();
-    batchAbortController.current?.abort();
-    batchAbortController.current = null;
+    resetDownloads();
     uploadQueue.current = [];
     fileCache.current.clear();
     activeTopicIdRef.current = null;
     setFiles([]);
     setLoadingFiles(false);
     setUploads([]);
-    setDownloadProgress(null);
     transfer.resetTransferState();
-  }, [transfer]);
+  }, [transfer, resetDownloads]);
 
   const clearFinishedUploads = useCallback(() => {
     setUploads((prev) => prev.filter((u) => u.status !== "done"));
@@ -443,13 +356,13 @@ export function useFiles() {
     files,
     loadingFiles,
     uploads,
-    downloadProgress,
+    downloadProgress: downloads.downloadProgress,
     loadFiles,
     uploadFile,
-    downloadFile,
-    downloadFilesBatch,
+    downloadFile: downloads.downloadFile,
+    downloadFilesBatch: downloads.downloadFilesBatch,
     cancelUpload,
-    cancelDownload,
+    cancelDownload: downloads.cancelDownload,
     deleteFile,
     renameFile,
     clearFinishedUploads,
