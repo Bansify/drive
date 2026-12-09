@@ -19,6 +19,8 @@ export interface DashboardProps {
   embedded?: boolean;
   /** Bumped by the shell when its Settings row is chosen. */
   settingsSignal?: number;
+  /** Bumped by the shell when its New folder button is chosen. */
+  createFolderSignal?: number;
   /** Opens the Drive navigation drawer (mobile) rendered by DriveShell. */
   onOpenNav?: () => void;
   /** Active root-level section from the shell: "my-drive" | "recent" | "starred". */

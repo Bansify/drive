@@ -7,7 +7,7 @@
 import type { Env } from './types.ts';
 import { ensureSchema } from './schema.ts';
 import { buildCorsHeaders, errorResponse, jsonResponse } from './http.ts';
-import { handleMeEndpoint, proxyAccountsAuthMutation } from './auth.ts';
+import { getTelegramApiConfig, handleMeEndpoint, proxyAccountsAuthMutation } from './auth.ts';
 import {
   handleBootstrap,
   handleDeleteVault,
@@ -15,6 +15,20 @@ import {
   handlePutVault,
 } from './vault.ts';
 import { handleCreateShare, handleGetShare } from './shares.ts';
+
+async function d1Readiness(env: Env): Promise<{ bound: boolean; ready: boolean; tables: number }> {
+  if (!env.DB) return { bound: false, ready: false, tables: 0 };
+  try {
+    await ensureSchema(env.DB);
+    const row = await env.DB.prepare(
+      "SELECT COUNT(*) AS n FROM sqlite_master WHERE type = 'table' AND name IN ('system_keys', 'drive_vaults', 'drive_shares')",
+    ).first<{ n: number }>();
+    const tables = Number(row?.n ?? 0);
+    return { bound: true, ready: tables === 3, tables };
+  } catch {
+    return { bound: true, ready: false, tables: 0 };
+  }
+}
 
 export async function handleWorkerRequest(
   request: Request,
@@ -30,10 +44,18 @@ export async function handleWorkerRequest(
   }
 
   if (path === '/api/health' && method === 'GET') {
+    const database = await d1Readiness(env);
     return jsonResponse(request, env, {
       ok: true,
       service: 'gothwad-drive',
       engine: 'cloudflare-d1-mtproto',
+      environment: env.ENVIRONMENT === 'development' ? 'development' : 'production',
+      database,
+      configured: {
+        d1Binding: Boolean(env.DB),
+        encryptionKey: Boolean((env.DRIVE_ENCRYPTION_KEY || env.VAULT_MASTER_KEY || '').trim()),
+        telegramApi: Boolean(getTelegramApiConfig(env)),
+      },
     });
   }
 

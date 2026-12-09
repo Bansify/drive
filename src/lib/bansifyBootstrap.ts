@@ -21,11 +21,33 @@ export function buildAuthHeaders(authuser?: number, expectedUserId?: string | nu
   const headers: Record<string, string> = { Accept: "application/json" };
   if (Number.isInteger(authuser) && authuser! >= 0 && authuser! <= 5) {
     headers["X-Gothwad-Authuser"] = String(authuser);
+    headers["X-Bansify-Authuser"] = String(authuser);
   }
   if (expectedUserId && expectedUserId.trim()) {
     headers["X-Bansify-Expect-User"] = expectedUserId.trim();
   }
   return headers;
+}
+
+const pendingBootstraps = new Map<string, Promise<BootstrapResponse>>();
+
+export function requestDriveBootstrap(
+  authuser = 0,
+  options?: RequestOptions
+): Promise<BootstrapResponse> {
+  if (options?.signal) {
+    return fetchDriveBootstrap(authuser, options);
+  }
+  const key = `boot:${authuser}`;
+  const existing = pendingBootstraps.get(key);
+  if (existing) return existing;
+  const promise = fetchDriveBootstrap(authuser, options).finally(() => {
+    if (pendingBootstraps.get(key) === promise) {
+      pendingBootstraps.delete(key);
+    }
+  });
+  pendingBootstraps.set(key, promise);
+  return promise;
 }
 
 export async function fetchBoundedApi(

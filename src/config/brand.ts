@@ -53,6 +53,23 @@ export function buildAccountSlotPath(authuser: number): string {
   return `/u/${slot}/`;
 }
 
+export function normalizeAuthuserUrl(): number {
+  if (typeof window === "undefined") return 0;
+  const { authuser, hasExplicitSlot } = parseAuthuserFromUrl(
+    window.location.pathname,
+    window.location.search,
+  );
+  if (!hasExplicitSlot) return 0;
+  const targetPath = buildAccountSlotPath(authuser);
+  const url = new URL(window.location.href);
+  if (url.pathname !== targetPath || url.searchParams.has("authuser")) {
+    url.pathname = targetPath;
+    url.searchParams.delete("authuser");
+    window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
+  }
+  return authuser;
+}
+
 export function parseAuthuserFromUrl(
   pathname = typeof window !== "undefined" ? window.location.pathname : "/",
   search = typeof window !== "undefined" ? window.location.search : ""

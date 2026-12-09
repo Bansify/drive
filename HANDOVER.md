@@ -18,7 +18,7 @@
 
 | Method & Path | Auth | Description |
 | :--- | :--- | :--- |
-| `GET /api/health` | Public | Returns `{ ok: true, service: "gothwad-drive", engine: "cloudflare-d1-mtproto" }` (the literal wire value; kept for continuity with existing monitors — it comes from `worker/src/index.ts`). |
+| `GET /api/health` | Public | Returns `{ ok: true, service: "gothwad-drive", engine: "cloudflare-d1-mtproto", environment, database, configured }` with live D1 table readiness and config booleans (`service` kept for monitor compatibility). |
 | `GET /api/drive/bootstrap` | Cookie / Optional | Single-identity-verification bootstrap: verifies identity once with `ACCOUNTS_API_URL/api/auth/me` and returns `{ authenticated, user, accounts, activeId, authuser, vaultStatus, hasVault, vaultCorrupt, vault }`. |
 | `GET /api/me` | Cookie / Optional | Compatible SSO session endpoint returning `{ authenticated, user, accounts, activeId, authuser, vaultStatus, hasVault, vaultCorrupt }`. |
 | `POST /api/auth/switch` | Cookie + CSRF | Proxies slot switch to `ACCOUNTS_API_URL/api/auth/switch` and forwards all rotated `Set-Cookie` headers individually. |

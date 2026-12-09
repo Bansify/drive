@@ -5,7 +5,7 @@
  */
 
 import type { DriveVaultRow, Env, BansifyUser } from './types.ts';
-import { getTelegramApiConfig, resolveBansifySession } from './auth.ts';
+import { getTelegramApiConfig, requireAuthenticatedSession, resolveBansifySession } from './auth.ts';
 import { decryptVaultSession, encryptVaultSession } from './crypto.ts';
 import {
   errorResponse,
@@ -149,14 +149,18 @@ export async function handleBootstrap(
   if (session.upstreamStatus === 429) {
     return errorResponse(request, env, 'rate_limited', 429, session.setCookies, 'Too many authentication requests.');
   }
+  if (session.upstreamStatus === 403) {
+    return errorResponse(request, env, session.errorCode || 'insufficient_scope', 403, session.setCookies, session.errorMessage);
+  }
   if (session.upstreamStatus === 503) {
-    return errorResponse(request, env, 'accounts_unavailable', 503, session.setCookies, 'Authentication service is temporarily unavailable.');
+    return errorResponse(request, env, session.errorCode || 'accounts_unavailable', 503, session.setCookies, session.errorMessage || 'Authentication service is temporarily unavailable.');
   }
 
   const commonMeta = {
     appDomain: getAppDomain(env),
     accountsWebOrigin: getAccountsWebOrigin(env),
     accountsApiOrigin: getAccountsApiOrigin(env),
+    signinUrl: `${getAccountsWebOrigin(env)}/signin?choose=1`,
     telegramApi: getTelegramApiConfig(env),
   };
 
@@ -200,16 +204,10 @@ export async function handleGetVault(
   env: Env,
   fetchImpl: typeof fetch = fetch,
 ): Promise<Response> {
-  const session = await resolveBansifySession(request, env, fetchImpl);
-  if (session.upstreamStatus === 429) {
-    return errorResponse(request, env, 'rate_limited', 429, session.setCookies);
-  }
-  if (session.upstreamStatus === 503) {
-    return errorResponse(request, env, 'accounts_unavailable', 503, session.setCookies);
-  }
-  if (!session.authenticated || !session.user) {
-    return errorResponse(request, env, 'unauthenticated', 401, session.setCookies);
-  }
+  const auth = await requireAuthenticatedSession(request, env, fetchImpl, false);
+  if ('response' in auth) return auth.response;
+  const { session } = auth;
+  if (!session.user) return errorResponse(request, env, 'unauthenticated', 401, session.setCookies);
 
   try {
     const vaultState = await readVaultStateForUser(env, session.user);
@@ -244,16 +242,10 @@ export async function handlePutVault(
     return errorResponse(request, env, 'csrf_rejected', 403, [], 'Cross-site request rejected');
   }
 
-  const session = await resolveBansifySession(request, env, fetchImpl);
-  if (session.upstreamStatus === 429) {
-    return errorResponse(request, env, 'rate_limited', 429, session.setCookies);
-  }
-  if (session.upstreamStatus === 503) {
-    return errorResponse(request, env, 'accounts_unavailable', 503, session.setCookies);
-  }
-  if (!session.authenticated || !session.user) {
-    return errorResponse(request, env, 'unauthenticated', 401, session.setCookies);
-  }
+  const auth = await requireAuthenticatedSession(request, env, fetchImpl, true);
+  if ('response' in auth) return auth.response;
+  const { session } = auth;
+  if (!session.user) return errorResponse(request, env, 'unauthenticated', 401, session.setCookies);
 
   const body = await readJsonBody(request);
   const expectedUserId = String(
@@ -415,16 +407,10 @@ export async function handleDeleteVault(
     return errorResponse(request, env, 'csrf_rejected', 403, [], 'Cross-site request rejected');
   }
 
-  const session = await resolveBansifySession(request, env, fetchImpl);
-  if (session.upstreamStatus === 429) {
-    return errorResponse(request, env, 'rate_limited', 429, session.setCookies);
-  }
-  if (session.upstreamStatus === 503) {
-    return errorResponse(request, env, 'accounts_unavailable', 503, session.setCookies);
-  }
-  if (!session.authenticated || !session.user) {
-    return errorResponse(request, env, 'unauthenticated', 401, session.setCookies);
-  }
+  const auth = await requireAuthenticatedSession(request, env, fetchImpl, true);
+  if ('response' in auth) return auth.response;
+  const { session } = auth;
+  if (!session.user) return errorResponse(request, env, 'unauthenticated', 401, session.setCookies);
 
   const url = new URL(request.url);
   const body = await readJsonBody(request);

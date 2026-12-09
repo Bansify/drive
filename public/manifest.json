@@ -6,12 +6,32 @@
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
+  "display_override": ["window-controls-overlay", "standalone", "minimal-ui"],
   "orientation": "any",
-  "background_color": "#121318",
-  "theme_color": "#121318",
+  "background_color": "#121118",
+  "theme_color": "#121118",
   "lang": "en",
   "dir": "ltr",
   "categories": ["productivity", "utilities", "storage"],
+  "prefer_related_applications": false,
+  "shortcuts": [
+    {
+      "name": "My Drive",
+      "short_name": "My Drive",
+      "url": "/u/0/",
+      "description": "Open your Drive folders and storage"
+    },
+    {
+      "name": "Recent Files",
+      "short_name": "Recent",
+      "url": "/u/0/#recent"
+    },
+    {
+      "name": "Starred Files",
+      "short_name": "Starred",
+      "url": "/u/0/#starred"
+    }
+  ],
   "icons": [
     { "src": "/favicon.ico", "type": "image/x-icon", "sizes": "16x16 32x32" },
     { "src": "/icon-192.png", "type": "image/png", "sizes": "192x192", "purpose": "any" },

@@ -52,9 +52,94 @@ export interface GothwadAccountMenuController {
 
 declare global {
   interface Window {
-    GothwadAccountMenu?: GothwadAccountMenuController;
+    BansifyAccountMenu?: AccountWidget;
+    GothwadAccountMenu?: AccountWidget;
   }
 }
+
+export type AccountWidget = GothwadAccountMenuController;
+const WIDGET_GLOBAL_KEYS = ["BansifyAccountMenu", "GothwadAccountMenu"] as const;
+const WIDGET_LOAD_TIMEOUT_MS = 5000;
+let fallbackMenu: AccountWidget | null = null;
+let loadedWidget: AccountWidget | null = null;
+let inFlightWidgetLoad: Promise<AccountWidget | null> | null = null;
+
+function pickGlobalWidget(source: unknown): AccountWidget | null {
+  if (!source || typeof source !== "object") return null;
+  const obj = source as Record<string, unknown>;
+  for (const key of WIDGET_GLOBAL_KEYS) {
+    const candidate = obj[key] as AccountWidget | undefined;
+    if (candidate && typeof candidate === "object" && typeof candidate.open === "function") {
+      return candidate;
+    }
+  }
+  return null;
+}
+
+function getLoadedWidget(): AccountWidget | null {
+  if (loadedWidget) return loadedWidget;
+  if (typeof window === "undefined") return null;
+  return pickGlobalWidget(window);
+}
+
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(`Timed out after ${ms}ms`)), ms);
+    promise.then(
+      (v) => { clearTimeout(timer); resolve(v); },
+      (e) => { clearTimeout(timer); reject(e); }
+    );
+  });
+}
+
+export function loadAccountWidget(): Promise<AccountWidget | null> {
+  const existing = getLoadedWidget();
+  if (existing) {
+    loadedWidget = existing;
+    return Promise.resolve(existing);
+  }
+  if (typeof window === "undefined") return Promise.resolve(null);
+  if (inFlightWidgetLoad) return inFlightWidgetLoad;
+
+  inFlightWidgetLoad = withTimeout(import(/* @vite-ignore */ ACCOUNT_WIDGET_URL), WIDGET_LOAD_TIMEOUT_MS)
+    .then((mod) => {
+      const api = pickGlobalWidget(mod) ?? pickGlobalWidget(window);
+      if (api) loadedWidget = api;
+      return api;
+    })
+    .catch(() => null)
+    .finally(() => {
+      inFlightWidgetLoad = null;
+    });
+
+  return inFlightWidgetLoad;
+}
+
+export function preloadGothwadAccountMenu(): void {
+  if (typeof window === "undefined") return;
+  const start = () => { void loadAccountWidget(); };
+  const idle = (window as unknown as { requestIdleCallback?: (cb: () => void, o?: unknown) => number }).requestIdleCallback;
+  if (typeof idle === "function") idle(start, { timeout: 2000 });
+  else window.setTimeout(start, 600);
+}
+
+export async function openGothwadAccountMenu(
+  state: GothwadAccountMenuState,
+  opts: GothwadAccountMenuOptions
+): Promise<void> {
+  const mergedOpts: GothwadAccountMenuOptions = {
+    appDomain: APP_DOMAIN,
+    accountsWebOrigin: ACCOUNTS_WEB_ORIGIN,
+    accountsApiOrigin: `${ACCOUNTS_API_ORIGIN}/api`,
+    ecosystemName: ECOSYSTEM_NAME,
+    ...opts,
+  };
+  const widget = getLoadedWidget() ?? (await loadAccountWidget()) ?? (fallbackMenu ??= new FallbackAccountMenu());
+  widget.open(state, mergedOpts);
+}
+
+export const preloadAccountMenuWidget = preloadGothwadAccountMenu;
+export const openAccountMenu = openGothwadAccountMenu;
 
 const AVATAR_PALETTE = [
   "#9334a6", "#0b57d0", "#0d652d", "#c5221f", "#00639b", "#b06000", "#7627bb", "#185abc",
@@ -301,44 +386,3 @@ class FallbackAccountMenu implements GothwadAccountMenuController {
     });
   }
 }
-
-let preloadStarted = false;
-
-export function preloadGothwadAccountMenu(): void {
-  if (typeof window === "undefined") return;
-  if (!window.GothwadAccountMenu) {
-    window.GothwadAccountMenu = new FallbackAccountMenu();
-  }
-  if (preloadStarted) return;
-  preloadStarted = true;
-
-  try {
-    const existing = document.querySelector(`script[src="${ACCOUNT_WIDGET_URL}"]`);
-    if (!existing) {
-      const script = document.createElement("script");
-      script.type = "module";
-      script.async = true;
-      script.src = ACCOUNT_WIDGET_URL;
-      document.head.appendChild(script);
-    }
-  } catch {
-    // Fallback controller remains active
-  }
-}
-
-export function openGothwadAccountMenu(
-  state: GothwadAccountMenuState,
-  opts: GothwadAccountMenuOptions
-): void {
-  preloadGothwadAccountMenu();
-  window.GothwadAccountMenu?.open(state, {
-    appDomain: APP_DOMAIN,
-    accountsWebOrigin: ACCOUNTS_WEB_ORIGIN,
-    accountsApiOrigin: `${ACCOUNTS_API_ORIGIN}/api`,
-    ecosystemName: ECOSYSTEM_NAME,
-    ...opts,
-  });
-}
-
-export const preloadAccountMenuWidget = preloadGothwadAccountMenu;
-export const openAccountMenu = openGothwadAccountMenu;

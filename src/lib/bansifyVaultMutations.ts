@@ -180,7 +180,7 @@ export async function switchGothwadAccountSlot(
   slotId: string,
   authuser: number,
   options?: RequestOptions
-): Promise<{ ok: boolean; conflict?: boolean; error?: string }> {
+): Promise<{ ok: boolean; conflict?: boolean; reauthUrl?: string; error?: string }> {
   const body = JSON.stringify({ id: slotId, authuser });
   const headers = {
     ...buildAuthHeaders(authuser),
@@ -196,7 +196,14 @@ export async function switchGothwadAccountSlot(
     const ct = (res.headers.get("content-type") || "").toLowerCase();
     if (ct.includes("application/json")) {
       const data = await res.json().catch(() => null);
-      if (res.status === 409) return { ok: false, conflict: true, error: data?.message };
+      if (res.status === 409) {
+        return {
+          ok: false,
+          conflict: true,
+          reauthUrl: typeof data?.reauthUrl === "string" ? data.reauthUrl : undefined,
+          error: data?.message,
+        };
+      }
       if (res.ok && data?.ok !== false) return { ok: true };
       return { ok: false, error: data?.message || `Switch failed (${res.status})` };
     }
@@ -209,15 +216,24 @@ export async function switchGothwadAccountSlot(
 export async function switchSsoAccount(target: {
   id: string;
   authuser?: number;
-}): Promise<{ ok: boolean; conflict?: boolean; error?: string }> {
+}): Promise<{ ok: boolean; conflict?: boolean; reauthUrl?: string; error?: string }> {
   return switchGothwadAccountSlot(target.id, target.authuser ?? 0);
+}
+
+export interface SignOutResult {
+  ok: boolean;
+  signedOutAll?: boolean;
+  activeId?: string | null;
+  authuser?: number;
+  accounts?: Array<{ id: string; authuser: number; username?: string; email?: string; name?: string }>;
+  error?: string;
 }
 
 export async function signOutBansifySlot(
   slotId?: string,
   authuser = 0,
   options?: RequestOptions
-): Promise<{ ok: boolean; error?: string }> {
+): Promise<SignOutResult> {
   const path = slotId
     ? `/api/auth/accounts/${encodeURIComponent(slotId)}/signout`
     : "/api/auth/signout";
@@ -233,7 +249,19 @@ export async function signOutBansifySlot(
       options
     );
     const ct = (res.headers.get("content-type") || "").toLowerCase();
-    if (res.ok && ct.includes("application/json")) return { ok: true };
+    if (ct.includes("application/json")) {
+      const data = await res.json().catch(() => null);
+      if (res.ok && data?.ok !== false) {
+        return {
+          ok: true,
+          signedOutAll: Boolean(data?.signedOutAll),
+          activeId: typeof data?.activeId === "string" ? data.activeId : null,
+          authuser: typeof data?.authuser === "number" ? data.authuser : undefined,
+          accounts: Array.isArray(data?.accounts) ? data.accounts : undefined,
+        };
+      }
+      return { ok: false, error: data?.message || `Sign-out failed (${res.status}).` };
+    }
   } catch {
     // Fallback to direct Accounts API for signout
   }
@@ -244,7 +272,17 @@ export async function signOutBansifySlot(
       { method: "POST", credentials: "include", headers, body: "{}" },
       options
     );
-    return { ok: res.ok };
+    const data = await res.json().catch(() => null);
+    if (res.ok) {
+      return {
+        ok: true,
+        signedOutAll: Boolean(data?.signedOutAll),
+        activeId: typeof data?.activeId === "string" ? data.activeId : null,
+        authuser: typeof data?.authuser === "number" ? data.authuser : undefined,
+        accounts: Array.isArray(data?.accounts) ? data.accounts : undefined,
+      };
+    }
+    return { ok: false, error: data?.message || "Sign-out request failed." };
   } catch {
     return { ok: false, error: "Sign-out request failed." };
   }
@@ -253,11 +291,11 @@ export async function signOutBansifySlot(
 export async function signOutSsoSlot(
   slotId: string,
   authuser = 0
-): Promise<{ ok: boolean; error?: string }> {
+): Promise<SignOutResult> {
   return signOutBansifySlot(slotId, authuser);
 }
 
-export async function signOutAllSso(authuser = 0): Promise<{ ok: boolean; error?: string }> {
+export async function signOutAllSso(authuser = 0): Promise<SignOutResult> {
   return signOutBansifySlot(undefined, authuser);
 }
 

@@ -16,6 +16,7 @@ interface DesignHomeProps {
   starredOnly: boolean;
   foldersOnly: boolean;
   onFolderClick: (id: number) => void;
+  onCreateFolder?: () => void;
   onRenameFolder: (folder: TopicFolder) => void;
   onDeleteFolder: (id: number) => void;
   onPreview: (file: DriveFile) => void;
@@ -111,7 +112,7 @@ export function DesignHome(props: DesignHomeProps) {
   const {
     searchQuery, storageUsedBytes, storageLimitBytes, folders, matchingFiles, favouriteFiles,
     recentFiles, shellSection, starredOnly, foldersOnly,
-    onFolderClick, onRenameFolder, onDeleteFolder, onPreview, onRecentContextMenu,
+    onFolderClick, onCreateFolder, onRenameFolder, onDeleteFolder, onPreview, onRecentContextMenu,
   } = props;
 
   const [menuFor, setMenuFor] = React.useState<TopicFolder | null>(null);
@@ -131,7 +132,7 @@ export function DesignHome(props: DesignHomeProps) {
   const showingStarred = starredOnly && !searching;
   const filesToShow = showingStarred ? favouriteFiles : searching ? matchingFiles : recentFiles;
   const showStorageCard = !searching && shellSection === "my-drive";
-  const showFolders = !searching && (shellSection === "my-drive" || shellSection === "recent");
+  const showFolders = !searching && shellSection === "my-drive";
 
   return (
     <div className="flex flex-col gap-6">
@@ -139,9 +140,21 @@ export function DesignHome(props: DesignHomeProps) {
 
       {showFolders && (
         <section aria-label="Folders" className="flex flex-col gap-3">
-          <div className="flex items-center justify-between px-1">
+          <div className="flex items-center justify-between gap-2 px-1">
             <h2 className="bd-font-body text-[16px] leading-[22px] font-medium text-[var(--bansify-on-surface)]">Folders</h2>
-            <span className="bd-font-mono text-[12px] bd-on-variant tabular-nums">{folders.length} {folders.length === 1 ? "folder" : "folders"}</span>
+            <div className="flex items-center gap-2">
+              <span className="bd-font-mono text-[12px] bd-on-variant tabular-nums">{folders.length} {folders.length === 1 ? "folder" : "folders"}</span>
+              {onCreateFolder && (
+                <button
+                  type="button"
+                  onClick={onCreateFolder}
+                  className="bd-pill bd-pill-ghost bd-focus px-3 py-1 text-[12px] font-semibold cursor-pointer"
+                >
+                  <span className="material-symbols-outlined icon-sm">create_new_folder</span>
+                  New folder
+                </button>
+              )}
+            </div>
           </div>
           {folders.length === 0 ? (
             <p className="bd-font-body text-[13px] bd-on-variant px-1 py-4">No folders yet. Create your first folder to start organizing.</p>

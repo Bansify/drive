@@ -1,6 +1,9 @@
 import { Header } from "../layout/Header";
 import { StartupStatusView } from "./StartupStatusView";
 import { AuthWizard } from "./AuthWizard";
+import { ReceiveShareModal } from "../drive/ReceiveShareModal";
+import { ACCOUNTS_WEB_ORIGIN } from "../../config/brand";
+import { buildDriveSigninUrl } from "../../lib/authRedirect";
 import type { Theme } from "../../hooks/useTheme";
 import type {
   AuthState,
@@ -41,6 +44,11 @@ interface PreAuthScreenProps {
   onSignOutSsoSlot: (slotId: string) => void | Promise<void>;
   onSignOutAllSso: () => void | Promise<void>;
   onUnlinkVault: () => void;
+  authReturnError?: boolean;
+  receiveShareOpen?: boolean;
+  receiveShareHash?: string;
+  workerUrl?: string;
+  onCloseReceiveShare?: () => void;
 }
 
 /**
@@ -56,7 +64,14 @@ export function PreAuthScreen(props: PreAuthScreenProps) {
     forceResetCorruptVaultAndRelink, setManualRelinkOpen,
     startAuth, submitOtp, submitPassword,
     onSwitchSsoAccount, onSignOutSsoSlot, onSignOutAllSso, onUnlinkVault,
+    authReturnError = false, receiveShareOpen = false, receiveShareHash = "",
+    workerUrl = "", onCloseReceiveShare,
   } = props;
+
+  const ssoSignInHref =
+    typeof window !== "undefined"
+      ? buildDriveSigninUrl(`${ACCOUNTS_WEB_ORIGIN}/signin`, window.location.href)
+      : `${ACCOUNTS_WEB_ORIGIN}/signin?choose=1`;
 
   return (
     <div className="min-h-screen flex flex-col bd-canvas bd-on-variant">
@@ -74,7 +89,33 @@ export function PreAuthScreen(props: PreAuthScreenProps) {
           />
         </div>
       )}
-      {showStatusInsteadOfWizard ? (
+      {authReturnError && !ssoUser ? (
+        <div className="min-h-[calc(100vh-4rem)] flex items-center justify-center p-4 bd-canvas">
+          <div className="max-w-md w-full bd-card p-6 border bd-outline shadow-lg space-y-4">
+            <h2 className="bd-font-headline text-[18px] font-semibold text-[var(--bansify-on-surface)]">
+              Sign in with Bansify Accounts
+            </h2>
+            <p className="bd-font-body text-[13px] leading-relaxed bd-on-variant">
+              Accounts returned to Drive, but your session could not be verified. Check that cookies are enabled for <code className="font-mono">.bansify.com</code> and try signing in again.
+            </p>
+            <div className="flex flex-wrap items-center gap-2 pt-1">
+              <a
+                href={ssoSignInHref}
+                className="flex-1 text-center bd-pill bd-pill-cyan justify-center px-5 py-2.5 text-[13px] font-semibold bd-font-headline"
+              >
+                Sign in with Bansify Account
+              </a>
+              <button
+                type="button"
+                onClick={retryStartup}
+                className="bd-pill bd-pill-ghost px-4 py-2.5 text-[13px] font-semibold cursor-pointer"
+              >
+                Retry
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : showStatusInsteadOfWizard ? (
         <StartupStatusView
           startupState={startupState} ssoUser={ssoUser} authuser={authuser}
           onRetry={retryStartup} onImportLegacySession={importLegacySessionToVault}
@@ -100,6 +141,13 @@ export function PreAuthScreen(props: PreAuthScreenProps) {
             ssoUser={ssoUser} onSignOutSso={onSignOutAllSso}
           />
         </>
+      )}
+      {receiveShareOpen && onCloseReceiveShare && (
+        <ReceiveShareModal
+          initialHash={receiveShareHash}
+          workerUrl={workerUrl}
+          onClose={onCloseReceiveShare}
+        />
       )}
     </div>
   );

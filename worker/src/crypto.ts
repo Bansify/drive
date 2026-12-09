@@ -33,17 +33,20 @@ export function bytesToBase64(bytes: Uint8Array): string {
   return btoa(binary);
 }
 
-export function base64ToBytes(b64: string): Uint8Array {
+export function base64ToBytes(b64: string): Uint8Array<ArrayBuffer> {
   const binary = atob(b64);
-  const out = new Uint8Array(binary.length);
+  const out = new Uint8Array(new ArrayBuffer(binary.length));
   for (let i = 0; i < binary.length; i += 1) {
     out[i] = binary.charCodeAt(i);
   }
   return out;
 }
 
-export function buildVaultAad(userId: string): Uint8Array {
-  return new TextEncoder().encode(`gothwad-drive-vault:v1:${userId}`);
+export function buildVaultAad(userId: string): Uint8Array<ArrayBuffer> {
+  const encoded = new TextEncoder().encode(`gothwad-drive-vault:v1:${userId}`);
+  const out = new Uint8Array(new ArrayBuffer(encoded.byteLength));
+  out.set(encoded);
+  return out;
 }
 
 function getConfiguredMasterSecret(env: Env): string {
@@ -152,8 +155,8 @@ export async function decryptVaultSession(
 ): Promise<string | null> {
   if (!ciphertextBase64 || !ivBase64) return null;
 
-  let cipherBytes: Uint8Array;
-  let ivBytes: Uint8Array;
+  let cipherBytes: Uint8Array<ArrayBuffer>;
+  let ivBytes: Uint8Array<ArrayBuffer>;
   try {
     cipherBytes = base64ToBytes(ciphertextBase64);
     ivBytes = base64ToBytes(ivBase64);

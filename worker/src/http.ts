@@ -38,11 +38,10 @@ export function isTrustedOrigin(originHeader: string, env: Env): boolean {
   try {
     const url = new URL(originHeader);
     const host = url.hostname.toLowerCase();
+    const isProd = env.ENVIRONMENT !== 'development';
     if (
       (url.protocol === 'https:' && (host === domain || host.endsWith(`.${domain}`))) ||
-      host === 'localhost' ||
-      host === '127.0.0.1' ||
-      host.endsWith('.e2b.app') ||
+      (!isProd && (host === 'localhost' || host === '127.0.0.1')) ||
       extra.includes(originHeader)
     ) {
       return true;
@@ -71,6 +70,10 @@ export function buildCorsHeaders(request: Request, env: Env): Headers {
 }
 
 export function verifyCsrfOrigin(request: Request, env: Env): boolean {
+  const authHeader = request.headers.get('Authorization') || '';
+  if (/^bearer\s+/i.test(authHeader)) {
+    return true;
+  }
   const origin = request.headers.get('Origin') || '';
   if (origin) {
     return isTrustedOrigin(origin, env);
@@ -119,6 +122,7 @@ export function jsonResponse(
   const headers = buildCorsHeaders(request, env);
   headers.set('Content-Type', 'application/json; charset=utf-8');
   headers.set('Cache-Control', 'no-store');
+  headers.set('X-Content-Type-Options', 'nosniff');
   appendSetCookies(headers, setCookies);
   return new Response(JSON.stringify(data), { status, headers });
 }
@@ -130,11 +134,12 @@ export function errorResponse(
   status = 400,
   setCookies: string[] = [],
   message?: string,
+  extra?: Record<string, unknown>,
 ): Response {
   return jsonResponse(
     request,
     env,
-    message ? { ok: false, error, message } : { ok: false, error },
+    { ok: false, error, ...(message ? { message } : {}), ...(extra ?? {}) },
     status,
     setCookies,
   );

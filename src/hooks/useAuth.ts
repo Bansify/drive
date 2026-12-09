@@ -12,6 +12,7 @@ import {
   setMemorySession,
   startConnectionMonitor,
 } from "../lib/client";
+import { clearAllTopicFilesDB } from "../lib/db";
 import { tagPendingLegacySessionOwner } from "../lib/bansifyVaultMutations";
 import {
   AVATAR_TIMEOUT_MS,
@@ -427,8 +428,17 @@ export function useAuth() {
     memoryAccountSessions.clear();
     clientRef.current = null;
     await destroyClient();
-    localStorage.clear();
-    sessionStorage.clear();
+    const keysToRemove: string[] = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && (k.startsWith("tgcd_") || k.startsWith("tg_") || k === "bansify_drive_session")) {
+        keysToRemove.push(k);
+      }
+    }
+    keysToRemove.forEach((k) => {
+      if (k !== "tgcd_grid_box_size") localStorage.removeItem(k);
+    });
+    await clearAllTopicFilesDB();
     setAccounts([]);
     setConnected(false);
     setUserProfile(null);

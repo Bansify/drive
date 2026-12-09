@@ -31,7 +31,7 @@ export function Dashboard(props: DashboardProps) {
     fileSharingEnabled, onToggleFileSharing, onOpenReceiveShare, ssoUser,
     ssoAccounts = [], ssoActiveId = null, authuser = 0,
     onSwitchSsoAccount, onSignOutSsoSlot, onSignOutAllSso, onUnlinkVault,
-    embedded = false, settingsSignal = 0, onOpenNav,
+    embedded = false, settingsSignal = 0, createFolderSignal = 0, onOpenNav,
     shellSection = "my-drive", storageUsedBytes = 0, storageLimitBytes = 15 * 1024 * 1024 * 1024,
     favouriteFiles = [],
   } = props;
@@ -68,6 +68,11 @@ export function Dashboard(props: DashboardProps) {
   if (embedded && settingsSignal !== prevSettingsSignal) {
     setPrevSettingsSignal(settingsSignal);
     if (settingsSignal) setShowSettingsModal(true);
+  }
+  const [prevCreateFolderSignal, setPrevCreateFolderSignal] = useState(createFolderSignal);
+  if (embedded && createFolderSignal !== prevCreateFolderSignal) {
+    setPrevCreateFolderSignal(createFolderSignal);
+    if (createFolderSignal) setShowCreateFolder(true);
   }
   const [moveCopyTarget, setMoveCopyTarget] = useState<{ open: boolean; files: DriveFile[] } | null>(null);
   const [infoModalFile, setInfoModalFile] = useState<DriveFile | null>(null);
@@ -294,22 +299,36 @@ export function Dashboard(props: DashboardProps) {
           style={{ backdropFilter: "blur(20px)", WebkitBackdropFilter: "blur(20px)" }}
         >
           <p className="text-white text-xl font-black tracking-tight">Drop files anywhere to upload</p>
-          <p className="text-[var(--bansify-outline-variant)] text-xs font-bold uppercase tracking-wider mt-1.5 opacity-80">Upload instantly to your active folder</p>
+          <p className="text-[var(--bansify-outline-variant)] text-xs font-bold uppercase tracking-wider mt-1.5 opacity-80">
+            {activeFolder ? `Upload instantly to ${activeFolder.title}` : "Upload instantly to General"}
+          </p>
         </div>
       )}
 
       <DesignTopBar
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
-        title={activeFolder?.title ?? "My Drive"}
-        subtitle={activeFolder ? "Folder contents" : "Encrypted cloud files & backups"}
+        title={
+          activeFolder?.title ??
+          (shellSection === "recent" ? "Recent" : shellSection === "starred" ? "Starred" : "My Drive")
+        }
+        subtitle={
+          activeFolder
+            ? "Folder contents"
+            : shellSection === "recent"
+              ? "Latest files across your Drive"
+              : shellSection === "starred"
+                ? "Files you marked as favourite"
+                : "Encrypted cloud files & backups"
+        }
         onBack={activeFolderId !== null ? onBackToRoot : undefined}
         onMenuClick={onOpenNav ?? (() => setShowSettingsModal(true))}
         onAvatarClick={handleAvatarClick}
+        userAvatarUrl={ssoUser?.avatarUrl || userProfile?.avatarUrl}
         userInitial={(ssoUser?.name || userProfile?.firstName || "U").charAt(0).toUpperCase()}
         activeChip={(["all", "folders", "docs", "media", "starred"].includes(selectedCategory) ? selectedCategory : "all") as DriveChipId}
         onChipChange={(chip) => setSelectedCategory(chip)}
-        showChips={activeFolderId === null}
+        showChips={activeFolderId === null && shellSection === "my-drive"}
       />
 
       <div className="flex flex-1 overflow-hidden">
@@ -326,6 +345,7 @@ export function Dashboard(props: DashboardProps) {
               starredOnly={selectedCategory === "starred" || shellSection === "starred"}
               foldersOnly={selectedCategory === "folders"}
               onFolderClick={onFolderClick}
+              onCreateFolder={() => setShowCreateFolder(true)}
               onRenameFolder={onRenameFolder}
               onDeleteFolder={onDeleteFolder}
               onPreview={onPreview}

@@ -9,12 +9,13 @@ import type {
   VaultSyncState,
 } from "../types";
 import {
-  fetchDriveBootstrap,
   saveDriveVaultDetailed,
   inspectLegacyLocalSession,
   scrubRawSessionFromLocalStorage,
   tagPendingLegacySessionOwner,
 } from "../lib/bansifySso";
+import { requestDriveBootstrap } from "../lib/bansifyBootstrap";
+import { normalizeAuthuserUrl } from "../config/brand";
 import { setActiveStorageScope } from "../lib/db";
 import { ensureStreamWorkerReady } from "../lib/previewSetup";
 import type { ConnectOptions } from "./useAuth";
@@ -95,7 +96,8 @@ export function useSsoVaultBootAndSync(params: {
     const signal = controller.signal;
 
     (async () => {
-      const bootRes = await fetchDriveBootstrap(authuser, { signal });
+      normalizeAuthuserUrl();
+      const bootRes = await requestDriveBootstrap(authuser, { signal });
       if (signal.aborted || bootGenRef.current !== gen) return;
 
       if (bootRes.phase === "anonymous") {

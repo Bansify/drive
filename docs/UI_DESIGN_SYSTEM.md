@@ -27,13 +27,13 @@ migration makes the design system the single styling authority for every surface
 
 | Surface | File | Notes |
 | --- | --- | --- |
-| App shell (sidebar ≥ lg, overlay drawer on mobile) | `src/components/design/DriveShell.tsx` | Nav: My Drive / Recent / Starred (real) · Shared with me / Offline / Trash (honest "not available yet" toast — never a fake view). Upload pill, storage quota bar, user card → opens Settings. Replaced `src/ui/BansifyShell.tsx`. |
-| Top chrome (search pill, page context bar, filter chips) | `src/components/design/DesignTopBar.tsx` | Cmd/Ctrl+K focuses search. Menu button opens the nav drawer on < lg. Chips: All / Folders / Docs / Media / Starred. Chips hide in folder view. Back button appears inside a folder. |
-| Home (storage snapshot, folders bento grid, recent files grouped list) | `src/components/design/DesignHome.tsx` | ≤12 recent rows with spring entrance; folder cards cycle pastel scallop badges; context menu per row/card. |
+| App shell (sidebar ≥ lg, overlay drawer on mobile) | `src/components/design/DriveShell.tsx` | Nav: My Drive / Recent / Starred / Shared links. Upload pill, New folder button, storage quota bar, user card with avatar → opens Settings. Replaced `src/ui/BansifyShell.tsx`. |
+| Top chrome (search pill, page context bar, filter chips) | `src/components/design/DesignTopBar.tsx` | Cmd/Ctrl+K focuses search. Menu button opens the nav drawer on < lg. Chips: All / Folders / Docs / Media / Starred (shown on My Drive home). Back button appears inside a folder. |
+| Home (storage snapshot, folders bento grid, recent files grouped list) | `src/components/design/DesignHome.tsx` | ≤12 recent rows; New folder button in Folders header; folder cards cycle pastel scallop badges; context menu per row/card. |
 | Scalloped badge / watermark / file-type visuals | `src/components/design/ScallopBadge.tsx` + `pastels.ts` | `pastels.ts` holds data (PASTELS, SCALLOP paths, `fileTypeVisual`, `folderPastel`); the `.tsx` exports components only (fast-refresh clean). |
 | Floating upload action button | `src/components/design/UploadFab.tsx` | Cyan extended pill, bottom-right; same action as the shell Upload pill. |
-| Pre-auth chrome (identity header + startup status + phone/OTP wizard) | `src/components/auth/PreAuthScreen.tsx` | Extracted from `App.tsx` (was > 500 lines). |
-| Upload plumbing | `src/hooks/useShellUpload.ts`, `src/hooks/useShellNav.ts` | Hidden `<input type="file" multiple>`; upload only ever targets the **currently open folder** (uploads are folder-scoped by backend design). If no folder is open, the user gets an explicit toast instead of a silent failure. |
+| Pre-auth chrome (identity header + startup status + SSO gate / phone wizard) | `src/components/auth/PreAuthScreen.tsx` | Extracted from `App.tsx` (was > 500 lines). Supports public share link modal when signed out. |
+| Upload plumbing | `src/hooks/useShellUpload.ts`, `src/hooks/useShellNav.ts` | Hidden `<input type="file" multiple>`; uploads target the open folder or fall back to `General` when triggered from Home (`resolveUploadTargetFolder`). |
 | Folder view (files grid + sort bar) | `src/components/drive/Dashboard.tsx` + `FileGrid.tsx` | Restyled to tokens; folder view hides the chip row. |
 
 ## 4. Deletions (do not resurrect)
@@ -52,8 +52,8 @@ migration makes the design system the single styling authority for every surface
 
 ## 6. Behaviour contracts worth knowing
 
-- **Upload is folder-scoped.** No folder open ⇒ toast "Open a folder first". Same rule for the FAB and the shell pill.
-- **Nav without a backend is honest.** Shared with me / Offline / Trash call `onNavUnavailable(label)` → toast. They never open empty fake views.
+- **Upload targets active folder or `General` on Home.** Both the Upload pill/FAB and drag-and-drop use `resolveUploadTargetFolder`.
+- **Every sidebar nav row is backed by a real action.** My Drive, Recent, Starred, and Shared links all open live views.
 - **Chips filter** `docs` = `document` category; `media` = image|video|audio; `starred` = favourited chunk sets (same source as file cards); `folders` = hide files list. Chips reset on folder change.
 - **Recent list cap is 12** by design (matches the design screens).
 - **Embed mode (`?embed=1`)** is unchanged: `data-browser-chrome` elements are hidden by the Browser; the in-app top chrome stays (it is in-app furniture, not browser chrome).

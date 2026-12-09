@@ -7,14 +7,17 @@ interface DriveShellProps {
   /** Currently active nav item ("my-drive" | "recent" | "starred"). */
   activeNav: string;
   onNavSelect: (id: DriveNavId) => void;
-  /** Nav item that has no backend yet — surfaces an honest toast, never a fake view. */
-  onNavUnavailable: (label: string) => void;
   /** Opens the file picker / upload flow (wired by the app to the real uploader). */
   onUpload: () => void;
+  /** Opens the Create New Folder modal. */
+  onCreateFolder?: () => void;
+  /** Opens the Redeem Short Share modal. */
+  onOpenReceiveShare?: () => void;
   open: boolean;
   onClose: () => void;
   userName: string;
   userEmail?: string | null;
+  userAvatarUrl?: string | null;
   userInitial: string;
   /** Opens the settings surface (wired by the app). */
   onOpenSettings: () => void;
@@ -31,23 +34,18 @@ function formatBytesShort(bytes: number): string {
   return `${value >= 100 ? Math.round(value) : value.toFixed(1)} ${units[unit]}`;
 }
 
-const NAV: { id: DriveNavId | null; label: string; icon: string; iconClass: string }[] = [
+const NAV: { id: DriveNavId; label: string; icon: string; iconClass: string }[] = [
   { id: "my-drive", label: "My Drive", icon: "folder", iconClass: "" },
-  { id: null, label: "Shared with me", icon: "group", iconClass: "text-[var(--bansify-card-blue)]" },
   { id: "recent", label: "Recent", icon: "schedule", iconClass: "text-[var(--bansify-card-purple)]" },
   { id: "starred", label: "Starred", icon: "star_border", iconClass: "text-[var(--bansify-card-peach)]" },
-  { id: null, label: "Offline", icon: "offline_pin", iconClass: "text-[var(--bansify-card-mint)]" },
-  { id: null, label: "Trash", icon: "delete", iconClass: "text-[var(--bansify-card-rose)]" },
 ];
 
-/**
- * Bansify Drive app shell — replaces BansifyShell with the design system's
- * Drive navigation drawer (apps/drive/menu-drawer). Renders:
- *  - a persistent desktop sidebar (>= lg), and
- *  - a slide-in overlay drawer on mobile (controlled by `open`).
- */
 export function DriveShell(props: DriveShellProps) {
-  const { activeNav, onNavSelect, onNavUnavailable, onUpload, open, onClose, userName, userEmail, userInitial, onOpenSettings, usedBytes, limitBytes, children } = props;
+  const {
+    activeNav, onNavSelect, onUpload, onCreateFolder, onOpenReceiveShare,
+    open, onClose, userName, userEmail, userAvatarUrl, userInitial, onOpenSettings,
+    usedBytes, limitBytes, children,
+  } = props;
   const pct = limitBytes > 0 ? Math.min(100, (usedBytes / limitBytes) * 100) : 0;
   const usedLabel = formatBytesShort(usedBytes);
   const limitLabel = formatBytesShort(limitBytes);
@@ -73,29 +71,41 @@ export function DriveShell(props: DriveShellProps) {
           </button>
         </div>
 
-        <button
-          type="button"
-          onClick={onUpload}
-          className="bd-pill bd-pill-cyan bd-focus w-full justify-center px-6 py-3 text-[14px] font-semibold bd-font-headline tracking-[0.1px]"
-        >
-          <span className="material-symbols-outlined icon-md">upload</span>
-          Upload
-        </button>
+        <div className="flex flex-col gap-2">
+          <button
+            type="button"
+            onClick={onUpload}
+            className="bd-pill bd-pill-cyan bd-focus w-full justify-center px-6 py-3 text-[14px] font-semibold bd-font-headline tracking-[0.1px] cursor-pointer"
+          >
+            <span className="material-symbols-outlined icon-md">upload</span>
+            Upload
+          </button>
+          {onCreateFolder && (
+            <button
+              type="button"
+              onClick={() => { onClose(); onCreateFolder(); }}
+              className="bd-pill bd-pill-ghost bd-focus w-full justify-center px-5 py-2.5 text-[13px] font-semibold bd-font-body cursor-pointer"
+            >
+              <span className="material-symbols-outlined icon-sm">create_new_folder</span>
+              New folder
+            </button>
+          )}
+        </div>
 
         <nav aria-label="Drive sections" className="flex flex-col gap-1">
           {NAV.map((item) => {
-            const active = item.id !== null && activeNav === item.id;
+            const active = activeNav === item.id;
             const base =
-              "w-full flex items-center gap-4 px-4 py-3 rounded-full transition-colors duration-[120ms] ease-out ";
+              "w-full flex items-center gap-4 px-4 py-3 rounded-full transition-colors duration-[120ms] ease-out cursor-pointer ";
             const cls = active
               ? base + "bd-chip-active"
               : base + "text-[var(--bansify-on-surface-variant)] hover:bg-[var(--bansify-surface-container)] hover:text-[var(--bansify-on-surface)]";
             return (
               <button
-                key={item.label}
+                key={item.id}
                 type="button"
                 aria-current={active ? "page" : undefined}
-                onClick={() => (item.id ? onNavSelect(item.id) : onNavUnavailable(item.label))}
+                onClick={() => onNavSelect(item.id)}
                 className={cls}
               >
                 <span className={`material-symbols-outlined icon-md ${active ? "" : item.iconClass}`}>{item.icon}</span>
@@ -105,6 +115,16 @@ export function DriveShell(props: DriveShellProps) {
               </button>
             );
           })}
+          {onOpenReceiveShare && (
+            <button
+              type="button"
+              onClick={() => { onClose(); onOpenReceiveShare(); }}
+              className="w-full flex items-center gap-4 px-4 py-3 rounded-full transition-colors duration-[120ms] ease-out cursor-pointer text-[var(--bansify-on-surface-variant)] hover:bg-[var(--bansify-surface-container)] hover:text-[var(--bansify-on-surface)]"
+            >
+              <span className="material-symbols-outlined icon-md text-[var(--bansify-card-blue)]">link</span>
+              <span className="bd-font-body font-medium text-[15px]">Shared links</span>
+            </button>
+          )}
         </nav>
       </div>
 
@@ -122,7 +142,11 @@ export function DriveShell(props: DriveShellProps) {
         </div>
         <button type="button" onClick={onOpenSettings} aria-label="Open settings" className="flex items-center gap-2 min-w-0 rounded-2xl px-2 py-2 -mx-2 hover:bg-[var(--bansify-surface-container-high)] transition-colors duration-[120ms] text-left bd-focus">
           <ScallopBadge pastel="primary" size={36}>
-            <span className="bd-font-body text-[12px] font-semibold text-[var(--bansify-on-primary-container)]">{userInitial}</span>
+            {userAvatarUrl ? (
+              <img src={userAvatarUrl} alt="" referrerPolicy="no-referrer" className="w-full h-full object-cover rounded-full" />
+            ) : (
+              <span className="bd-font-body text-[12px] font-semibold text-[var(--bansify-on-primary-container)]">{userInitial}</span>
+            )}
           </ScallopBadge>
           <div className="min-w-0 flex flex-col flex-1">
             <span className="bd-font-headline text-[15px] leading-5 font-medium text-[var(--bansify-on-surface)] truncate">{userName}</span>
