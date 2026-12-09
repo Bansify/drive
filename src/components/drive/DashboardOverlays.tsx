@@ -40,10 +40,18 @@ export interface DashboardProps {
   onCreateFolder: (name: string) => void;
   onRenameFolder: (folder: TopicFolder) => void;
   onDeleteFolder: (id: number) => void;
-  onFileDrop: (files: File[]) => void;
+  onFileDrop: (files: File[], subPaths?: string[]) => void;
+  onDropFilesToFolder?: (folderId: number, files: File[]) => void;
+  onMoveFileIdsToFolder?: (folderId: number, fileIds: number[]) => void | Promise<void>;
+  onCustomizeFolder?: (topicId: number, colorTag?: string, iconName?: string) => void;
+  onRefreshFolder?: () => void;
   onDownload: (file: DriveFile) => void | Promise<void>;
   onDownloadFilesBatch?: (files: DriveFile[]) => Promise<void>;
   onCancelUpload?: (fileId: string) => void;
+  onPauseUpload?: (fileId: string) => void;
+  onResumeUpload?: (fileId: string) => void;
+  onRetryUpload?: (fileId: string) => void;
+  onDismissUpload?: (fileId: string) => void;
   onCancelDownload?: () => void;
   onRenameFile: (file: DriveFile) => void;
   onDeleteFile: (file: DriveFile) => void;
@@ -58,11 +66,15 @@ export interface DashboardProps {
   onRemoveAccount: (userId: string) => void;
   activeFolderId: number | null;
   filterTopics: (q: string) => TopicFolder[];
-  filterFiles: (q: string) => DriveFile[];
+  filterFiles: (q: string, foldersById?: Map<number, TopicFolder>) => DriveFile[];
   onPreview: (file: DriveFile) => void;
   allFiles: DriveFile[];
   recentFiles: DriveFile[];
   onDeleteFilesBatch: (files: DriveFile[]) => Promise<boolean>;
+  pinnedFileIds?: Set<number>;
+  onToggleOfflinePin?: (file: DriveFile) => void | Promise<void>;
+  onShareFilesBatch?: (files: DriveFile[]) => void;
+  onUploadClick?: () => void;
   theme: Theme;
   setTheme: (theme: Theme) => void;
   onJoinUpdateChannel?: () => void | Promise<void>;
@@ -181,6 +193,7 @@ export const FolderFilterSortBar: React.FC<{
 interface FloatingSelectionDockProps {
   selectedCount: number;
   onMoveCopy: () => void;
+  onBatchShare?: () => void;
   onBatchDownload: () => void;
   onBatchDelete: () => void;
   onCancelSelection: () => void;
@@ -189,6 +202,7 @@ interface FloatingSelectionDockProps {
 export const FloatingSelectionDock: React.FC<FloatingSelectionDockProps> = ({
   selectedCount,
   onMoveCopy,
+  onBatchShare,
   onBatchDownload,
   onBatchDelete,
   onCancelSelection,
@@ -214,6 +228,15 @@ export const FloatingSelectionDock: React.FC<FloatingSelectionDockProps> = ({
           </svg>
           <span>Move / Copy</span>
         </button>
+        {onBatchShare && (
+          <button
+            onClick={onBatchShare}
+            className="flex items-center justify-center gap-1.5 h-9 px-3.5 rounded-xl bg-[var(--bansify-primary)]/10 hover:bg-[var(--bansify-primary)]/20 text-[var(--bansify-primary)] text-xs font-bold border border-[var(--bansify-primary)]/20 active:scale-95 transition-all cursor-pointer select-none whitespace-nowrap shrink-0"
+          >
+            <span className="material-symbols-outlined icon-sm">share</span>
+            <span>Share</span>
+          </button>
+        )}
         <button
           onClick={onBatchDownload}
           className="flex items-center justify-center gap-1.5 h-9 px-3.5 sm:px-4.5 rounded-xl bg-[var(--bansify-primary)] hover:bg-[var(--bansify-primary-container)] text-white text-xs font-bold shadow-sm shadow-[var(--bansify-primary)]/25 active:scale-95 transition-all cursor-pointer select-none border border-[var(--bansify-primary)]/20 whitespace-nowrap shrink-0"

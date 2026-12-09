@@ -19,8 +19,32 @@ export function onSessionPersisted(cb: (token: string) => void): () => void {
   return () => _sessionPersistListeners.delete(cb);
 }
 let _monitorInterval: ReturnType<typeof setInterval> | null = null;
+let _idleHelperTimer: ReturnType<typeof setTimeout> | null = null;
+let _reconnectDelayMs = 5_000;
 let _reconnecting = false;
 const _connectionListeners = new Set<(connected: boolean) => void>();
+const _revocationListeners = new Set<(reason: string) => void>();
+
+export function onSessionRevoked(cb: (reason: string) => void): () => void {
+  _revocationListeners.add(cb);
+  return () => _revocationListeners.delete(cb);
+}
+
+export function isSessionRevokedError(err: unknown): string | null {
+  const raw = err instanceof Error ? err.message : typeof err === "object" && err && "errorMessage" in err ? String((err as any).errorMessage) : String(err || "");
+  const upper = raw.toUpperCase();
+  for (const code of ["AUTH_KEY_UNREGISTERED", "SESSION_REVOKED", "SESSION_EXPIRED", "USER_DEACTIVATED", "AUTH_KEY_DUPLICATED"]) {
+    if (upper.includes(code)) return code;
+  }
+  return null;
+}
+
+function scheduleHelperIdleCleanup(): void {
+  if (_idleHelperTimer) clearTimeout(_idleHelperTimer);
+  _idleHelperTimer = setTimeout(() => {
+    void destroyHelperClients();
+  }, 60_000);
+}
 
 let _clientInitPromise: Promise<TelegramClient> | null = null;
 
@@ -200,11 +224,21 @@ export async function ensureConnected(): Promise<boolean> {
     console.warn("[tgcd] Client disconnected, attempting reconnect...");
     await _client.connect();
     _isConnected = true;
+    _reconnectDelayMs = 5_000;
     console.debug("[tgcd] Reconnected successfully.");
     notifyConnectionListeners(true);
     return true;
   } catch (err) {
     _isConnected = false;
+    const revokedCode = isSessionRevokedError(err);
+    if (revokedCode) {
+      stopConnectionMonitor();
+      _revocationListeners.forEach((fn) => {
+        try { fn(revokedCode); } catch { /* ignore */ }
+      });
+    } else {
+      _reconnectDelayMs = Math.min(60_000, _reconnectDelayMs * 2);
+    }
     console.error("[tgcd] Reconnection failed:", err);
     notifyConnectionListeners(false);
     return false;
@@ -214,17 +248,23 @@ export async function ensureConnected(): Promise<boolean> {
 }
 
 /**
- * Start a background monitor that periodically checks the connection.
+ * Start a background monitor that periodically checks the connection with backoff.
  */
 export function startConnectionMonitor(): void {
   stopConnectionMonitor();
+  let lastAttemptAt = 0;
   _monitorInterval = setInterval(async () => {
     if (!_client || _reconnecting) return;
     if (!isClientConnected()) {
+      const now = Date.now();
+      if (now - lastAttemptAt < _reconnectDelayMs) return;
+      lastAttemptAt = now;
       console.warn("[tgcd] Connection monitor detected disconnect.");
       await ensureConnected();
+    } else {
+      _reconnectDelayMs = 5_000;
     }
-  }, 15_000);
+  }, 5_000);
 }
 
 /**
@@ -270,6 +310,7 @@ export async function getHelperClient(index?: number): Promise<TelegramClient> {
   }
 
   if (existing) {
+    scheduleHelperIdleCleanup();
     return existing;
   }
 
@@ -283,6 +324,7 @@ export async function getHelperClient(index?: number): Promise<TelegramClient> {
       const helper = await createClientFromSession(sessionStr);
       await helper.connect();
       _helperClients[helperSlot] = helper;
+      scheduleHelperIdleCleanup();
       return helper;
     } catch (err) {
       console.warn(`[tgcd] Failed to initialize helper client slot ${slot}:`, err);
@@ -299,6 +341,10 @@ export async function getHelperClient(index?: number): Promise<TelegramClient> {
  * Destroy all clients in the helper pool.
  */
 export async function destroyHelperClients(): Promise<void> {
+  if (_idleHelperTimer) {
+    clearTimeout(_idleHelperTimer);
+    _idleHelperTimer = null;
+  }
   for (let i = 0; i < _helperClients.length; i++) {
     const item = _helperClients[i];
     if (item) {

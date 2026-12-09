@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { TelegramClient } from "@mtcute/web";
 import { getApiCredentials, LS_PHONE, LS_SESSION } from "../config/telegram";
 import {
@@ -7,6 +7,7 @@ import {
   destroyHelperClients,
   ensureConnected,
   getCurrentSessionString,
+  onSessionRevoked,
   persistSession,
   setClient,
   setMemorySession,
@@ -15,19 +16,20 @@ import {
 import { clearAllTopicFilesDB } from "../lib/db";
 import { tagPendingLegacySessionOwner } from "../lib/bansifyVaultMutations";
 import {
-  AVATAR_TIMEOUT_MS,
+  buildSavedAccountsList,
   CONNECT_ATTEMPT_TIMEOUT_MS,
+  fetchTelegramAvatarBlobUrl,
   friendlyAuthError,
   GET_ME_TIMEOUT_MS,
   isApiCredentialsError,
   LS_ACCOUNTS_PREFIX,
   LS_ACTIVE_ACCOUNT_PREFIX,
   memoryAccountSessions,
-  profileName,
   readAccounts,
   resolveCreds,
   scopedMemoryKey,
   scopedStorageKey,
+  scrubLocalStorageAuthKeys,
   withBoundedTimeout,
   writeAccounts,
 } from "../lib/authHelpers";
@@ -73,28 +75,15 @@ export function useAuth() {
 
   const loadAvatarInBackground = useCallback(
     (client: TelegramClient, me: any, profileId: string, gen: number, ownerId: string | null) => {
-      if (!me?.photo?.big) return;
-      void (async () => {
-        try {
-          const buffer = await withBoundedTimeout(
-            client.downloadAsBuffer(me.photo.big),
-            AVATAR_TIMEOUT_MS,
-            "Avatar download timed out"
-          );
-          if (connectGenRef.current !== gen || !buffer || buffer.length === 0) return;
-          const avatarUrl = URL.createObjectURL(
-            new Blob([new Uint8Array(buffer)], { type: "image/jpeg" })
-          );
-          setUserProfile((prev) => (prev && prev.id === profileId ? { ...prev, avatarUrl } : prev));
-          setAccounts((prev) => {
-            const next = prev.map((acc) => (acc.userId === profileId ? { ...acc, avatarUrl } : acc));
-            writeAccounts(next, ownerId);
-            return next;
-          });
-        } catch {
-          // Avatar is optional; never block or fail connection
-        }
-      })();
+      void fetchTelegramAvatarBlobUrl(client, me).then((avatarUrl) => {
+        if (!avatarUrl || connectGenRef.current !== gen) return;
+        setUserProfile((prev) => (prev && prev.id === profileId ? { ...prev, avatarUrl } : prev));
+        setAccounts((prev) => {
+          const next = prev.map((acc) => (acc.userId === profileId ? { ...acc, avatarUrl } : acc));
+          writeAccounts(next, ownerId);
+          return next;
+        });
+      });
     },
     []
   );
@@ -102,39 +91,10 @@ export function useAuth() {
   const rememberAccount = useCallback(
     async (profile: UserProfile, session: string, explicitOwnerId?: string | null) => {
       const ownerId = explicitOwnerId !== undefined ? explicitOwnerId : ownerUserIdRef.current;
-      const current = readAccounts(ownerId);
-      const existing = current.find((account) => account.userId === profile.id);
-      const { apiId, apiHash } = resolveCreds(existing);
-
-      const memKey = scopedMemoryKey(profile.id, ownerId);
-      const validSession =
-        session && session.length > 10
-          ? session
-          : memoryAccountSessions.get(memKey) || existing?.session || "";
-      if (!validSession || validSession.length < 10) return;
-
-      memoryAccountSessions.set(memKey, validSession);
-      setMemorySession(validSession);
-
-      const saved: SavedAccount = {
-        userId: profile.id,
-        session: "",
-        username: profile.username,
-        idName: profileName(profile),
-        apiHash,
-        apiId,
-        avatarUrl: profile.avatarUrl || existing?.avatarUrl || null,
-        updatedAt: Date.now(),
-      };
-      const next = [saved, ...current.filter((account) => account.userId !== saved.userId)].slice(0, 3);
-      writeAccounts(next, ownerId);
-      try {
-        localStorage.setItem(scopedStorageKey(LS_ACTIVE_ACCOUNT_PREFIX, ownerId), saved.userId);
-      } catch {
-        // ignore
-      }
+      const next = buildSavedAccountsList(profile, session, ownerId, setMemorySession);
+      if (!next) return;
       setAccounts(next);
-      updateActiveAccountId(saved.userId);
+      updateActiveAccountId(next[0].userId);
     },
     [updateActiveAccountId]
   );
@@ -260,6 +220,60 @@ export function useAuth() {
     [connectWithSessionString]
   );
 
+  const completeInteractiveAuth = useCallback(
+    async (client: TelegramClient, gen: number) => {
+      if (connectGenRef.current !== gen) return;
+      const sessionToken = await persistSession();
+      const me = await withBoundedTimeout(client.getMe(), GET_ME_TIMEOUT_MS, "Telegram getMe timed out");
+      if (connectGenRef.current !== gen) return;
+      const profile: UserProfile = {
+        id: me.id.toString(),
+        firstName: me.firstName || "",
+        lastName: me.lastName || "",
+        username: me.username || "",
+        avatarUrl: null,
+      };
+      if (ownerUserIdRef.current) tagPendingLegacySessionOwner(ownerUserIdRef.current);
+      await rememberAccount(profile, sessionToken || getCurrentSessionString(), ownerUserIdRef.current);
+      startConnectionMonitor();
+      await ensureConnected();
+      setUserProfile(profile);
+      setConnected(true);
+      setState((s) => ({ ...s, step: "done", loading: false, qrLoginUrl: null, sessionRevokedReason: null }));
+      loadAvatarInBackground(client, me, profile.id, gen, ownerUserIdRef.current);
+    },
+    [loadAvatarInBackground, rememberAccount]
+  );
+
+  useEffect(() => {
+    return onSessionRevoked((reason) => {
+      connectGenRef.current++;
+      clientRef.current = null;
+      setConnected(false);
+      setUserProfile(null);
+      setState((s) => ({
+        ...s,
+        step: "phone",
+        loading: false,
+        sessionRevokedReason: reason,
+        error: `Telegram session expired (${reason}). Please sign in again.`,
+      }));
+    });
+  }, []);
+
+  const connectForInteractiveAuth = useCallback(async (apiId: number, apiHash: string): Promise<TelegramClient | null> => {
+    try {
+      const client = await createClientFromSession("", apiId, apiHash);
+      clientRef.current = client;
+      setClient(client);
+      await withBoundedTimeout(client.connect(), CONNECT_ATTEMPT_TIMEOUT_MS, "Telegram connection timed out");
+      return client;
+    } catch (err: unknown) {
+      setState((s) => ({ ...s, step: "phone", loading: false, qrLoginUrl: null, error: friendlyAuthError(err) }));
+      return null;
+    }
+  }, []);
+
   const startAuth = useCallback(
     async (phone: string, inputApiId?: number, inputApiHash?: string) => {
       const ownerId = ownerUserIdRef.current;
@@ -267,78 +281,78 @@ export function useAuth() {
         setState((s) => ({ ...s, loading: false, error: "You can keep up to 3 Telegram IDs. Remove one before adding another." }));
         return;
       }
-
       const { apiId, apiHash } = resolveCreds({ apiId: inputApiId, apiHash: inputApiHash });
       if (!(apiId > 0) || !apiHash) {
-        setState((s) => ({ ...s, loading: false, error: "Telegram API credentials are missing. Set VITE_TELEGRAM_API_ID and VITE_TELEGRAM_API_HASH." }));
+        setState((s) => ({ ...s, loading: false, error: "Telegram API credentials are missing." }));
         return;
       }
-
       const gen = ++connectGenRef.current;
       const cleanPhone = phone.trim();
       setState((s) => ({ ...s, loading: true, error: null, phone: cleanPhone, apiId, apiHash }));
       localStorage.setItem(LS_PHONE, cleanPhone);
       localStorage.setItem("tgcd_api_id", apiId.toString());
       localStorage.setItem("tgcd_api_hash", apiHash);
-
-      let client: TelegramClient;
-      try {
-        client = await createClientFromSession("", apiId, apiHash);
-      } catch (err: unknown) {
-        setState((s) => ({ ...s, loading: false, error: friendlyAuthError(err) }));
-        return;
-      }
-      clientRef.current = client;
-      setClient(client);
-
-      try {
-        await withBoundedTimeout(client.connect(), CONNECT_ATTEMPT_TIMEOUT_MS, "Telegram connection timed out");
-      } catch (err: unknown) {
-        setState((s) => ({ ...s, loading: false, error: `Connection failed: ${friendlyAuthError(err)}` }));
-        return;
-      }
-
-      client
-        .start({
-          phone: () => Promise.resolve(cleanPhone),
-          code: () => {
-            setState((s) => ({ ...s, step: "otp", loading: false }));
-            return new Promise<string>((resolve) => { phoneCodeResolve.current = resolve; });
-          },
-          password: () => {
-            setState((s) => ({ ...s, step: "password", loading: false }));
-            return new Promise<string>((resolve) => { passwordResolve.current = resolve; });
-          },
-        })
-        .then(async () => {
-          if (connectGenRef.current !== gen) return;
-          const sessionToken = await persistSession();
-          const me = await withBoundedTimeout(client.getMe(), GET_ME_TIMEOUT_MS, "Telegram getMe timed out");
-          if (connectGenRef.current !== gen) return;
-          const profile: UserProfile = {
-            id: me.id.toString(),
-            firstName: me.firstName || "",
-            lastName: me.lastName || "",
-            username: me.username || "",
-            avatarUrl: null,
-          };
-          if (ownerUserIdRef.current) tagPendingLegacySessionOwner(ownerUserIdRef.current);
-          await rememberAccount(profile, sessionToken || getCurrentSessionString(), ownerUserIdRef.current);
-          startConnectionMonitor();
-          await ensureConnected();
-          setUserProfile(profile);
-          setConnected(true);
-          setState((s) => ({ ...s, step: "done", loading: false }));
-          loadAvatarInBackground(client, me, profile.id, gen, ownerUserIdRef.current);
-        })
+      const client = await connectForInteractiveAuth(apiId, apiHash);
+      if (!client) return;
+      client.start({
+        phone: () => Promise.resolve(cleanPhone),
+        code: () => {
+          setState((s) => ({ ...s, step: "otp", loading: false }));
+          return new Promise<string>((resolve) => { phoneCodeResolve.current = resolve; });
+        },
+        password: () => {
+          setState((s) => ({ ...s, step: "password", loading: false }));
+          return new Promise<string>((resolve) => { passwordResolve.current = resolve; });
+        },
+      })
+        .then(() => completeInteractiveAuth(client, gen))
         .catch((err) => {
           if (connectGenRef.current === gen) {
             setState((s) => ({ ...s, loading: false, error: friendlyAuthError(err) }));
           }
         });
     },
-    [loadAvatarInBackground, rememberAccount]
+    [completeInteractiveAuth, connectForInteractiveAuth]
   );
+
+  const startQrAuth = useCallback(async () => {
+    const ownerId = ownerUserIdRef.current;
+    if (readAccounts(ownerId).length >= 3) {
+      setState((s) => ({ ...s, loading: false, error: "You can keep up to 3 Telegram IDs. Remove one before adding another." }));
+      return;
+    }
+    const { apiId, apiHash } = resolveCreds();
+    if (!(apiId > 0) || !apiHash) {
+      setState((s) => ({ ...s, loading: false, error: "Telegram API credentials are missing." }));
+      return;
+    }
+    const gen = ++connectGenRef.current;
+    setState((s) => ({ ...s, step: "qr", loading: true, error: null, qrLoginUrl: null, qrExpiresAt: null }));
+    const client = await connectForInteractiveAuth(apiId, apiHash);
+    if (!client) return;
+    client.start({
+      qrCodeHandler: (url, expires) => {
+        if (connectGenRef.current === gen) {
+          setState((s) => ({ ...s, step: "qr", loading: false, qrLoginUrl: url, qrExpiresAt: expires.getTime() }));
+        }
+      },
+      password: () => {
+        setState((s) => ({ ...s, step: "password", loading: false, qrLoginUrl: null }));
+        return new Promise<string>((resolve) => { passwordResolve.current = resolve; });
+      },
+    })
+      .then(() => completeInteractiveAuth(client, gen))
+      .catch((err) => {
+        if (connectGenRef.current === gen) {
+          setState((s) => ({ ...s, step: "phone", loading: false, qrLoginUrl: null, error: friendlyAuthError(err) }));
+        }
+      });
+  }, [completeInteractiveAuth, connectForInteractiveAuth]);
+
+  const cancelQrAuth = useCallback(() => {
+    connectGenRef.current++;
+    setState((s) => ({ ...s, step: "phone", loading: false, qrLoginUrl: null, qrExpiresAt: null }));
+  }, []);
 
   const beginAddAccount = useCallback(async () => {
     const ownerId = ownerUserIdRef.current;
@@ -428,16 +442,7 @@ export function useAuth() {
     memoryAccountSessions.clear();
     clientRef.current = null;
     await destroyClient();
-    const keysToRemove: string[] = [];
-    for (let i = 0; i < localStorage.length; i++) {
-      const k = localStorage.key(i);
-      if (k && (k.startsWith("tgcd_") || k.startsWith("tg_") || k === "bansify_drive_session")) {
-        keysToRemove.push(k);
-      }
-    }
-    keysToRemove.forEach((k) => {
-      if (k !== "tgcd_grid_box_size") localStorage.removeItem(k);
-    });
+    scrubLocalStorageAuthKeys();
     await clearAllTopicFilesDB();
     setAccounts([]);
     setConnected(false);
@@ -478,6 +483,6 @@ export function useAuth() {
   return {
     authState: state, connected, client: clientRef.current, userProfile, accounts, activeAccountId,
     tryAutoConnect, connectWithSessionString, disconnectSessionForSwitch, getActiveSessionString,
-    startAuth, submitOtp, submitPassword, beginAddAccount, switchAccount, removeAccount, logout, clearCache,
+    startAuth, startQrAuth, cancelQrAuth, submitOtp, submitPassword, beginAddAccount, switchAccount, removeAccount, logout, clearCache,
   };
 }

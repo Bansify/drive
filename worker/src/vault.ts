@@ -8,6 +8,7 @@ import type { DriveVaultRow, Env, BansifyUser } from './types.ts';
 import { getTelegramApiConfig, requireAuthenticatedSession, resolveBansifySession } from './auth.ts';
 import { decryptVaultSession, encryptVaultSession } from './crypto.ts';
 import {
+  PayloadTooLargeError,
   errorResponse,
   getAccountsApiOrigin,
   getAccountsWebOrigin,
@@ -37,7 +38,10 @@ function sanitizeFoldersList(folders: unknown): any[] {
       title: String(f.title).slice(0, 128),
       iconColor: Number(f.iconColor) || 0x6c63ff,
       date: Number(f.date) || Math.floor(Date.now() / 1000),
-      messageCount: Number(f.messageCount) || 0,
+      messageCount: Math.max(0, Number(f.messageCount) || 0),
+      ...(typeof f.colorTag === 'string' && f.colorTag.trim() ? { colorTag: f.colorTag.trim().slice(0, 24) } : {}),
+      ...(typeof f.iconName === 'string' && f.iconName.trim() ? { iconName: f.iconName.trim().slice(0, 32) } : {}),
+      ...(f.isTrash === true ? { isTrash: true } : {}),
     }));
 }
 
@@ -247,7 +251,15 @@ export async function handlePutVault(
   const { session } = auth;
   if (!session.user) return errorResponse(request, env, 'unauthenticated', 401, session.setCookies);
 
-  const body = await readJsonBody(request);
+  let body: Record<string, any>;
+  try {
+    body = await readJsonBody(request, 256 * 1024);
+  } catch (err) {
+    if (err instanceof PayloadTooLargeError) {
+      return errorResponse(request, env, 'payload_too_large', 413, session.setCookies, err.message);
+    }
+    throw err;
+  }
   const expectedUserId = String(
     request.headers.get('X-Bansify-Expect-User') || request.headers.get('X-Gothwad-Expect-User') || body.expectedUserId || '',
   ).trim();
@@ -265,6 +277,24 @@ export async function handlePutVault(
   const existing = await env.DB.prepare('SELECT * FROM drive_vaults WHERE user_id = ? LIMIT 1')
     .bind(session.user.id)
     .first<DriveVaultRow>();
+
+  const expectedUpdatedAt = typeof body.expectedUpdatedAt === 'string' ? body.expectedUpdatedAt.trim() : '';
+  if (
+    expectedUpdatedAt &&
+    existing?.updated_at &&
+    existing.updated_at !== expectedUpdatedAt &&
+    body.overwriteCorrupt !== true
+  ) {
+    return errorResponse(
+      request,
+      env,
+      'vault_version_conflict',
+      409,
+      session.setCookies,
+      'Vault was modified from another session. Reload latest vault state before saving.',
+      { serverUpdatedAt: existing.updated_at },
+    );
+  }
 
   const hasExistingCipher = Boolean(
     existing?.encrypted_session && String(existing.encrypted_session).trim().length > 0,
@@ -413,7 +443,15 @@ export async function handleDeleteVault(
   if (!session.user) return errorResponse(request, env, 'unauthenticated', 401, session.setCookies);
 
   const url = new URL(request.url);
-  const body = await readJsonBody(request);
+  let body: Record<string, any>;
+  try {
+    body = await readJsonBody(request, 256 * 1024);
+  } catch (err) {
+    if (err instanceof PayloadTooLargeError) {
+      return errorResponse(request, env, 'payload_too_large', 413, session.setCookies, err.message);
+    }
+    throw err;
+  }
   const expectedUserId = String(
     request.headers.get('X-Bansify-Expect-User') ||
       request.headers.get('X-Gothwad-Expect-User') ||

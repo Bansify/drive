@@ -1,9 +1,22 @@
 import { TelegramClient } from "@mtcute/web";
-import type { UploadProgress, DriveConfig } from "../types";
+import type { UploadProgress, DriveConfig, ChunkEncryptionMeta } from "../types";
 import { buildManifest } from "./manifest";
 import { getHelperClient, ensureConnected } from "./client";
 import { generateAnyThumbnail } from "./thumbnailGenerators";
 import { checkDriveGroupHealth } from "./radar";
+import { runWithConcurrency, sha256Hex, sleep } from "./async";
+import { encryptChunkBlob } from "./cryptoChunks";
+import {
+  clearUploadResumeState,
+  loadUploadResumeState,
+  saveUploadResumeState,
+} from "./db";
+import {
+  EwmaSpeedTracker,
+  buildUploadFingerprint,
+  getAdaptiveUploadConfig,
+  type UploadPauseController,
+} from "./uploadHelpers";
 import {
   DriveGroupMissingError,
   TopicMissingError,
@@ -13,106 +26,7 @@ import {
   isTopicMissingError,
 } from "./driveErrors";
 
-function renderScaledThumbnail(
-  source: HTMLVideoElement | HTMLImageElement,
-  srcWidth: number,
-  srcHeight: number,
-  fallbackWidth: number,
-  fallbackHeight: number
-): Promise<Blob | null> {
-  const maxDim = 640;
-  let width = srcWidth || fallbackWidth;
-  let height = srcHeight || fallbackHeight;
-
-  if (width > maxDim || height > maxDim) {
-    if (width > height) {
-      height = Math.round((height * maxDim) / width);
-      width = maxDim;
-    } else {
-      width = Math.round((width * maxDim) / height);
-      height = maxDim;
-    }
-  }
-
-  const canvas = document.createElement("canvas");
-  canvas.width = width;
-  canvas.height = height;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return Promise.resolve(null);
-
-  ctx.imageSmoothingEnabled = true;
-  ctx.imageSmoothingQuality = "high";
-  ctx.drawImage(source, 0, 0, width, height);
-  return new Promise((resolve) => {
-    canvas.toBlob((blob) => resolve(blob), "image/jpeg", 0.9);
-  });
-}
-
-export async function generateVideoThumbnail(file: File | Blob): Promise<Blob | null> {
-  return new Promise((resolve) => {
-    const video = document.createElement("video");
-    const url = URL.createObjectURL(file);
-    video.src = url;
-    video.muted = true;
-    video.playsInline = true;
-
-    const finish = (blob: Blob | null) => {
-      clearTimeout(timeout);
-      URL.revokeObjectURL(url);
-      resolve(blob);
-    };
-    const timeout = setTimeout(() => finish(null), 5000);
-
-    video.onloadeddata = () => {
-      video.currentTime = Math.min(1.0, video.duration / 2 || 0);
-    };
-    video.onseeked = () => {
-      void renderScaledThumbnail(video, video.videoWidth, video.videoHeight, 640, 360).then(finish);
-    };
-    video.onerror = () => finish(null);
-  });
-}
-
-export async function generateImageThumbnail(file: File | Blob): Promise<Blob | null> {
-  return new Promise((resolve) => {
-    const img = new Image();
-    const url = URL.createObjectURL(file);
-    img.src = url;
-
-    const finish = (blob: Blob | null) => {
-      clearTimeout(timeout);
-      URL.revokeObjectURL(url);
-      resolve(blob);
-    };
-    const timeout = setTimeout(() => finish(null), 5000);
-
-    img.onload = () => {
-      void renderScaledThumbnail(img, img.width, img.height, 640, 640).then(finish);
-    };
-    img.onerror = () => finish(null);
-  });
-}
-
-async function runWithConcurrency<T>(
-  tasks: (() => Promise<T>)[],
-  concurrency: number,
-  signal?: AbortSignal
-): Promise<T[]> {
-  const results: T[] = [];
-  let index = 0;
-  async function worker() {
-    while (index < tasks.length) {
-      if (signal?.aborted) {
-        throw new DOMException("Upload cancelled", "AbortError");
-      }
-      const i = index++;
-      results[i] = await tasks[i]();
-    }
-  }
-  const workers = Array.from({ length: Math.min(concurrency, tasks.length) }).map(() => worker());
-  await Promise.all(workers);
-  return results;
-}
+export { generateImageThumbnail, generateVideoThumbnail } from "./thumbnailCanvas";
 
 function getErrorMessage(err: unknown) {
   if (err instanceof Error) return err.message;
@@ -130,15 +44,6 @@ function getFloodWaitSeconds(err: unknown) {
   return parseInt(errorMessage.split("_").pop() || "", 10) || 30;
 }
 
-function getDynamicUploadConcurrency() {
-  // Three independent chunks keep typical broadband uploads saturated while
-  // staying below the rate at which Telegram commonly starts flood-waiting.
-  return { segments: 3 };
-}
-
-/**
- * Upload a single blob chunk as a document to the topic.
- */
 async function uploadChunk(
   client: TelegramClient,
   chatId: number,
@@ -146,6 +51,8 @@ async function uploadChunk(
   blob: Blob,
   partIndex: number,
   fileName: string,
+  partSizeKb: number,
+  requestsPerConnection: number,
   onChunkProgress?: (uploaded: number, total: number) => void,
   signal?: AbortSignal
 ): Promise<number> {
@@ -160,8 +67,8 @@ async function uploadChunk(
     file: fileToUpload,
     fileName: chunkFileName,
     fileSize: fileToUpload.size,
-    partSize: 512,
-    requestsPerConnection: 8,
+    partSize: partSizeKb,
+    requestsPerConnection,
     progressCallback: (uploaded, total) => {
       onChunkProgress?.(uploaded, total);
     },
@@ -188,17 +95,19 @@ async function uploadChunk(
   return msg.id;
 }
 
-/**
- * Default upload chunk size: 500 MB (524,288,000 bytes) for all files.
- */
 export function getUploadChunkSize(_fileSize?: number): number {
   const MB = 1024 * 1024;
   return 500 * MB;
 }
 
-/**
- * Orchestrate a full segmented file upload.
- */
+export interface UploadFileOptions {
+  pauseController?: UploadPauseController;
+  encryptionPassphrase?: string | null;
+  subPath?: string;
+  tags?: string[];
+  overrideFileName?: string;
+}
+
 export async function uploadFile(
   client: TelegramClient,
   config: DriveConfig,
@@ -206,35 +115,45 @@ export async function uploadFile(
   file: File,
   onProgress?: (p: UploadProgress) => void,
   fileId?: string,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  options?: UploadFileOptions
 ): Promise<void> {
+  const targetName = options?.overrideFileName?.trim() || file.name;
   const uploadChunkSize = getUploadChunkSize(file.size);
-  const totalChunks = Math.ceil(file.size / uploadChunkSize);
-  const finalFileId = fileId || `${file.name}-${Date.now()}`;
+  const totalChunks = Math.max(1, Math.ceil(file.size / uploadChunkSize));
+  const finalFileId = fileId || `${targetName}-${Date.now()}`;
   const chatIdNumber = Number(config.chatId);
 
   const chunkProgress = new Float64Array(totalChunks);
   let currentStatus: UploadProgress["status"] = "preparing";
   let currentError: string | undefined;
-  const startedAt = performance.now();
-
+  let rateLimitSeconds: number | undefined;
+  const speedTracker = new EwmaSpeedTracker();
+  const fingerprint = buildUploadFingerprint(config.chatId, topicId, file);
   const uploadedMsgIds: number[] = [];
 
   const emitProgress = () => {
     const totalUploadedBytes = chunkProgress.reduce((a, b) => a + b, 0);
-    const elapsedSeconds = Math.max((performance.now() - startedAt) / 1000, 0.001);
-    const speedBps = totalUploadedBytes > 0 ? totalUploadedBytes / elapsedSeconds : 0;
+    const { speedBps, etaSeconds } = currentStatus === "paused" || currentStatus === "rate_limited"
+      ? { speedBps: 0, etaSeconds: undefined }
+      : speedTracker.sample(totalUploadedBytes, file.size);
 
     onProgress?.({
       fileId: finalFileId,
-      fileName: file.name,
+      fileName: targetName,
       totalChunks,
-      uploadedChunks: chunkProgress.filter((p, idx) => p >= Math.min(uploadChunkSize, file.size - idx * uploadChunkSize)).length,
+      uploadedChunks: chunkProgress.filter((p, idx) => {
+        const expected = idx * uploadChunkSize < file.size ? Math.min(uploadChunkSize, file.size - idx * uploadChunkSize) : 0;
+        return p >= expected && (expected > 0 || file.size === 0);
+      }).length,
       totalBytes: file.size,
       uploadedBytes: totalUploadedBytes,
-      status: currentStatus,
+      status: options?.pauseController?.isPaused() && currentStatus === "uploading" ? "paused" : currentStatus,
       error: currentError,
       speedBps,
+      etaSeconds,
+      rateLimitSeconds,
+      paused: options?.pauseController?.isPaused() || false,
     });
   };
 
@@ -268,16 +187,24 @@ export async function uploadFile(
 
     progressInterval = setInterval(emitProgress, 250);
     emitProgress();
-    const { segments } = getDynamicUploadConcurrency();
+    const { segments, partSizeKb, requestsPerConnection } = getAdaptiveUploadConfig();
+    const resumeState = typeof indexedDB !== "undefined" ? await loadUploadResumeState(fingerprint) : null;
+    const resumedMsgIds: number[] = resumeState?.chunkMsgIds?.length === totalChunks ? [...resumeState.chunkMsgIds] : new Array(totalChunks).fill(0);
+    const chunkSizes: number[] = resumeState?.chunkSizes?.length === totalChunks ? [...resumeState.chunkSizes] : new Array(totalChunks).fill(0);
+    let encryptionMeta: ChunkEncryptionMeta | undefined;
+    const fileSha256 = file.size > 0 && file.size <= 32 * 1024 * 1024 && typeof crypto?.subtle !== "undefined"
+      ? await sha256Hex(await file.arrayBuffer()).catch(() => undefined)
+      : undefined;
 
     // Start background thumbnail upload in parallel with chunk upload tasks
     const thumbPromise = (async (): Promise<number | undefined> => {
+      if (resumeState?.thumbMsgId) return resumeState.thumbMsgId;
       try {
-        if (typeof document === "undefined") return undefined;
-        const thumbBlob = await generateAnyThumbnail(file, file.name);
-        if (!thumbBlob) return undefined;
+        if (typeof document === "undefined" || signal?.aborted || file.size === 0) return undefined;
+        const thumbBlob = await generateAnyThumbnail(file, targetName);
+        if (!thumbBlob || signal?.aborted) return undefined;
 
-        const thumbFile = new File([thumbBlob], `${file.name}.thumb.jpg`);
+        const thumbFile = new File([thumbBlob], `${targetName}.thumb.jpg`);
         const uploadedThumb = await client.uploadFile({
           file: thumbFile,
           fileName: thumbFile.name,
@@ -310,26 +237,47 @@ export async function uploadFile(
       }
       const start = i * uploadChunkSize;
       const end = Math.min(start + uploadChunkSize, file.size);
-      const blob = file.slice(start, end);
+      const rawSlice = file.size === 0 ? new Blob([new Uint8Array(0)]) : file.slice(start, end);
+      chunkSizes[i] = rawSlice.size;
+
+      if (resumedMsgIds[i] > 0) {
+        chunkProgress[i] = rawSlice.size;
+        return { index: i, msgId: resumedMsgIds[i] };
+      }
+
+      let uploadBlob = rawSlice;
+      if (options?.encryptionPassphrase && rawSlice.size > 0) {
+        const enc = await encryptChunkBlob(rawSlice, options.encryptionPassphrase, i, encryptionMeta);
+        uploadBlob = enc.blob;
+        encryptionMeta = enc.meta;
+      }
 
       let attempts = 0;
       while (attempts < 10) {
+        if (options?.pauseController?.isPaused()) {
+          currentStatus = "paused";
+          emitProgress();
+          await options.pauseController.waitWhilePaused(signal);
+        }
         if (signal?.aborted) {
           throw new DOMException("Upload cancelled", "AbortError");
         }
         try {
           currentStatus = "uploading";
+          rateLimitSeconds = undefined;
           await ensureConnected();
           const activeClient = i % 6 === 0 ? client : await getHelperClient(i % 6);
           const msgId = await uploadChunk(
             activeClient,
             chatIdNumber,
             topicId,
-            blob,
+            uploadBlob,
             i,
-            file.name,
+            targetName,
+            partSizeKb,
+            requestsPerConnection,
             (uploaded, _total) => {
-              chunkProgress[i] = Math.max(chunkProgress[i], uploaded);
+              chunkProgress[i] = Math.min(rawSlice.size, Math.max(chunkProgress[i], uploaded));
             },
             signal
           );
@@ -338,7 +286,16 @@ export async function uploadFile(
             throw new DOMException("Upload cancelled", "AbortError");
           }
           uploadedMsgIds.push(msgId);
-          chunkProgress[i] = blob.size;
+          resumedMsgIds[i] = msgId;
+          chunkProgress[i] = rawSlice.size;
+          if (typeof indexedDB !== "undefined") {
+            void saveUploadResumeState({
+              fingerprint,
+              chunkMsgIds: resumedMsgIds,
+              chunkSizes,
+              updatedAt: Date.now(),
+            });
+          }
           return { index: i, msgId };
         } catch (err: unknown) {
           if (signal?.aborted || isAbortError(err)) {
@@ -364,9 +321,13 @@ export async function uploadFile(
           }
           const floodWaitSeconds = getFloodWaitSeconds(err);
           if (floodWaitSeconds !== null) {
-            const wait = floodWaitSeconds;
-            console.warn(`FloodWait: sleeping ${wait}s then retrying chunk ${i}`);
-            await new Promise((r) => setTimeout(r, wait * 1000));
+            currentStatus = "rate_limited";
+            for (let rem = floodWaitSeconds; rem > 0; rem--) {
+              rateLimitSeconds = rem;
+              emitProgress();
+              await sleep(1000, signal);
+            }
+            rateLimitSeconds = undefined;
             attempts++;
             continue;
           }
@@ -374,7 +335,7 @@ export async function uploadFile(
           if (attempts < 10) {
             console.warn(`Upload chunk ${i} failed (attempt ${attempts}), retrying...`, err);
             await ensureConnected();
-            await new Promise((r) => setTimeout(r, 1000 * Math.min(attempts, 5)));
+            await sleep(1000 * Math.min(attempts, 5), signal);
             continue;
           }
           currentStatus = "error";
@@ -417,11 +378,28 @@ export async function uploadFile(
       }),
     ]);
 
-    const manifestJson = buildManifest(file.name, file.size, chunkMsgIds, thumbMsgId, uploadChunkSize);
+    const manifestJson = buildManifest(
+      targetName,
+      file.size,
+      chunkMsgIds,
+      thumbMsgId,
+      uploadChunkSize,
+      {
+        chunkSizes,
+        ...(fileSha256 ? { sha256: fileSha256 } : {}),
+        ...(options?.subPath ? { subPath: options.subPath } : {}),
+        ...(options?.tags?.length ? { tags: options.tags } : {}),
+        ...(encryptionMeta ? { encrypted: encryptionMeta } : {}),
+      }
+    );
 
     await client.sendText(chatIdNumber, manifestJson, {
       replyTo: topicId,
     });
+
+    if (typeof indexedDB !== "undefined") {
+      void clearUploadResumeState(fingerprint);
+    }
 
     currentStatus = "done";
     emitProgress();

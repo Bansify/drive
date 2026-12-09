@@ -123,6 +123,17 @@ async function handleStream(request) {
     const messageChannel = new MessageChannel();
     let controllerRef = null;
     let resolved = false;
+    let stallTimer = null;
+
+    const resetStallWatchdog = () => {
+      if (stallTimer) clearTimeout(stallTimer);
+      stallTimer = setTimeout(() => {
+        if (controllerRef) {
+          try { controllerRef.error(new Error("Stream chunk timed out")); } catch (_) {}
+        }
+        try { messageChannel.port1.postMessage({ type: 'ABORT' }); } catch (_) {}
+      }, 20000);
+    };
 
     const timeout = setTimeout(() => {
       if (!resolved) {
@@ -136,6 +147,7 @@ async function handleStream(request) {
         controllerRef = controller;
       },
       cancel() {
+        if (stallTimer) clearTimeout(stallTimer);
         try {
           messageChannel.port1.postMessage({ type: 'ABORT' });
         } catch (_) {}
@@ -150,6 +162,7 @@ async function handleStream(request) {
         if (!resolved) {
           resolved = true;
           clearTimeout(timeout);
+          resetStallWatchdog();
           const status = data.status || (rangeHeader ? 206 : 200);
           const contentLength = data.contentLength ?? Math.max(0, data.end - data.start + 1);
 
@@ -158,7 +171,7 @@ async function handleStream(request) {
             'Content-Length': contentLength.toString(),
             'Content-Type': data.mimeType || 'application/octet-stream',
             'Cache-Control': 'no-cache, no-store, must-revalidate',
-            'Access-Control-Allow-Origin': '*',
+            'Access-Control-Allow-Origin': self.location.origin,
           };
 
           if (status === 206) {
@@ -168,6 +181,7 @@ async function handleStream(request) {
           resolve(new Response(stream, { status, headers }));
         }
       } else if (data.type === 'CHUNK') {
+        resetStallWatchdog();
         if (controllerRef && data.chunk) {
           try {
             controllerRef.enqueue(new Uint8Array(data.chunk));
@@ -176,12 +190,14 @@ async function handleStream(request) {
           }
         }
       } else if (data.type === 'END') {
+        if (stallTimer) clearTimeout(stallTimer);
         if (controllerRef) {
           try {
             controllerRef.close();
           } catch (_) {}
         }
       } else if (data.type === 'ERROR') {
+        if (stallTimer) clearTimeout(stallTimer);
         if (controllerRef) {
           try {
             controllerRef.error(new Error(data.error || 'Stream error'));

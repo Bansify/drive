@@ -50,3 +50,10 @@ CREATE INDEX IF NOT EXISTS idx_drive_shares_owner
 
 CREATE INDEX IF NOT EXISTS idx_drive_shares_expires
   ON drive_shares(expires_at);
+
+CREATE TABLE IF NOT EXISTS drive_share_meta (
+  share_id TEXT PRIMARY KEY,
+  max_downloads INTEGER,
+  password_hash TEXT,
+  password_salt TEXT
+);

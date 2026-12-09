@@ -1,16 +1,12 @@
 import { TelegramClient } from "@mtcute/web";
 import { Long } from "@mtcute/core";
 import type { TopicFolder, DriveConfig } from "../types";
+import { getBareChannelId } from "./telegramPeer";
 import {
   DriveGroupMissingError,
   extractTelegramErrorText,
   isDriveGroupMissingError,
 } from "./driveErrors";
-
-function getBareChannelId(idInput: string | number): number {
-  const idStr = String(idInput);
-  return Number(idStr.replace(/^-100/, "").replace(/^-/, ""));
-}
 
 /**
  * List all forum topics in the drive supergroup.

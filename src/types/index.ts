@@ -10,6 +10,15 @@ export interface TopicFolder {
   iconColor: number;
   date: number;
   messageCount: number;
+  colorTag?: string;
+  iconName?: string;
+  isTrash?: boolean;
+}
+
+export interface ChunkEncryptionMeta {
+  alg: "AES-GCM";
+  iv: string;
+  salt: string;
 }
 
 export interface ChunkManifest {
@@ -18,7 +27,27 @@ export interface ChunkManifest {
   fileSize: number;
   chunks: number[];
   chunkSize?: number;
+  chunkSizes?: number[];
+  sha256?: string;
   thumb?: number;
+  subPath?: string;
+  tags?: string[];
+  deletedAt?: number;
+  originalTopicId?: number;
+  encrypted?: ChunkEncryptionMeta;
+}
+
+export interface ShareRecord {
+  id: string;
+  ownerUsername: string;
+  fileName: string;
+  mimeType: string;
+  sizeBytes: number;
+  downloads: number;
+  maxDownloads?: number | null;
+  hasPassword?: boolean;
+  expiresAt: string | null;
+  createdAt: string;
 }
 
 export interface DriveFile {
@@ -43,7 +72,10 @@ export interface UploadProgress {
   totalBytes: number;
   uploadedBytes: number;
   speedBps?: number;
-  status: "preparing" | "uploading" | "finalizing" | "done" | "error";
+  etaSeconds?: number;
+  rateLimitSeconds?: number;
+  paused?: boolean;
+  status: "preparing" | "uploading" | "paused" | "rate_limited" | "finalizing" | "done" | "error";
   error?: string;
 }
 
@@ -55,7 +87,7 @@ export interface DownloadProgress {
   speedBps: number;
 }
 
-export type AuthStep = "phone" | "otp" | "password" | "done";
+export type AuthStep = "phone" | "otp" | "password" | "qr" | "done";
 
 export interface UserProfile {
   id: string;
@@ -89,6 +121,9 @@ export interface AuthState {
   apiHash?: string;
   loading: boolean;
   error: string | null;
+  qrLoginUrl?: string | null;
+  qrExpiresAt?: number | null;
+  sessionRevokedReason?: string | null;
 }
 
 export interface GothwadAccountItem {

@@ -1,8 +1,8 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import type { DriveFile, DriveConfig } from "../../types";
 import type { TelegramClient } from "@mtcute/web";
-import { formatBytes } from "../../lib/manifest";
 import { FileIcon } from "./FileIcon";
+import { PreviewHeaderBar } from "./PreviewHeaderBar";
 import { type SheetRow, type XlsxWorkbook, formatTime, clamp } from "./previewHelpers";
 import { ImagePreviewView, VideoPreviewView } from "./PreviewMediaViews";
 import { AudioPreviewView } from "./PreviewAudioView";
@@ -10,26 +10,20 @@ import {
   TextPreviewView, PdfPreviewView, SheetPreviewView, DocxPreviewView, usePreviewDocumentLoaders,
 } from "./PreviewDocumentViews";
 import { EpubPreviewView } from "./PreviewEpubView";
+import { PreviewArchiveView } from "./PreviewArchiveView";
 
 interface PreviewModalProps {
   file: DriveFile; url: string | null; progress?: number | null; error?: string | null;
   onDownload?: () => void | Promise<void>; onClose: () => void;
+  hasPrev?: boolean; hasNext?: boolean; onPrevFile?: () => void; onNextFile?: () => void;
   isLiked?: boolean; onToggleLike?: () => void; onOpenMoveCopy?: () => void;
   client?: TelegramClient | null; driveConfig?: DriveConfig | null;
 }
 
 export function PreviewModal({
-  file,
-  url,
-  progress,
-  error,
-  onDownload,
-  onClose,
-  isLiked = false,
-  onToggleLike,
-  onOpenMoveCopy,
-  client,
-  driveConfig,
+  file, url, progress, error, onDownload, onClose,
+  hasPrev = false, hasNext = false, onPrevFile, onNextFile,
+  isLiked = false, onToggleLike, onOpenMoveCopy, client, driveConfig,
 }: PreviewModalProps) {
   const [closing, setClosing] = useState(false);
 
@@ -108,8 +102,10 @@ export function PreviewModal({
   const isDocx = ext === "docx";
   const isSheet = ["xlsx", "xls", "csv"].includes(ext);
   const isEpub = ext === "epub";
+  const isArchive = ext === "zip";
   const isDsdFile = ["dsf", "dff"].includes(ext);
-  const isDsd = false;
+  const pinchStartDist = useRef<number | null>(null);
+  const pinchStartZoom = useRef<number>(1);
 
   const handleClose = useCallback(() => {
     if (audioRef.current) audioRef.current.pause();
@@ -208,11 +204,26 @@ export function PreviewModal({
         case "-": if (isImage) setZoom((z) => clamp(z - 0.25, 0.25, 5)); break;
         case "0": if (isImage) { setZoom(1); setPanOffset({ x: 0, y: 0 }); } break;
         case "r": if (isImage) setRotation((r) => (r + 90) % 360); break;
+        case "[": if (hasPrev) onPrevFile?.(); break;
+        case "]": if (hasNext) onNextFile?.(); break;
       }
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [handleClose, isVideo, isAudio, isImage, toggleVideoPlay, toggleAudioPlay, toggleFullscreen]);
+  }, [handleClose, hasPrev, hasNext, onPrevFile, onNextFile, isVideo, isAudio, isImage, toggleVideoPlay, toggleAudioPlay, toggleFullscreen]);
+
+  useEffect(() => {
+    if ((!isVideo && !isAudio) || typeof navigator === "undefined" || !("mediaSession" in navigator)) return;
+    navigator.mediaSession.metadata = new MediaMetadata({ title: file.name, artist: "Bansify Drive" });
+    navigator.mediaSession.setActionHandler("play", () => (isVideo ? toggleVideoPlay() : toggleAudioPlay()));
+    navigator.mediaSession.setActionHandler("pause", () => (isVideo ? toggleVideoPlay() : toggleAudioPlay()));
+    return () => {
+      try {
+        navigator.mediaSession.setActionHandler("play", null);
+        navigator.mediaSession.setActionHandler("pause", null);
+      } catch { /* ignore */ }
+    };
+  }, [file.name, isVideo, isAudio, toggleVideoPlay, toggleAudioPlay]);
 
   useEffect(() => {
     document.body.style.overflow = "hidden";
@@ -245,22 +256,39 @@ export function PreviewModal({
   }, [zoom]);
 
   const handlePanStart = useCallback((e: React.MouseEvent | React.TouchEvent) => {
+    if ("touches" in e && e.touches.length === 2 && isImage) {
+      const dx = e.touches[0].clientX - e.touches[1].clientX;
+      const dy = e.touches[0].clientY - e.touches[1].clientY;
+      pinchStartDist.current = Math.hypot(dx, dy);
+      pinchStartZoom.current = zoom;
+      return;
+    }
     if (zoom <= 1) return;
     e.preventDefault();
     setIsPanning(true);
     const clientX = "touches" in e ? e.touches[0].clientX : e.clientX;
     const clientY = "touches" in e ? e.touches[0].clientY : e.clientY;
     panStart.current = { x: clientX, y: clientY, ox: panOffset.x, oy: panOffset.y };
-  }, [zoom, panOffset]);
+  }, [isImage, zoom, panOffset]);
 
   const handlePanMove = useCallback((e: React.MouseEvent | React.TouchEvent) => {
+    if ("touches" in e && e.touches.length === 2 && pinchStartDist.current && isImage) {
+      const dx = e.touches[0].clientX - e.touches[1].clientX;
+      const dy = e.touches[0].clientY - e.touches[1].clientY;
+      const scale = Math.hypot(dx, dy) / pinchStartDist.current;
+      setZoom(clamp(pinchStartZoom.current * scale, 0.5, 5));
+      return;
+    }
     if (!isPanning) return;
     const clientX = "touches" in e ? e.touches[0].clientX : e.clientX;
     const clientY = "touches" in e ? e.touches[0].clientY : e.clientY;
     setPanOffset({ x: panStart.current.ox + (clientX - panStart.current.x), y: panStart.current.oy + (clientY - panStart.current.y) });
-  }, [isPanning]);
+  }, [isImage, isPanning]);
 
-  const handlePanEnd = useCallback(() => setIsPanning(false), []);
+  const handlePanEnd = useCallback(() => {
+    pinchStartDist.current = null;
+    setIsPanning(false);
+  }, []);
 
   useEffect(() => {
     const v = getActiveVideo();
@@ -295,7 +323,22 @@ export function PreviewModal({
     if (!v) return;
     setVideoTime(v.currentTime);
     if (v.buffered.length > 0) setVideoBuffered(v.buffered.end(v.buffered.length - 1));
-  }, []);
+    if (v.duration > 300 && v.currentTime > 5) {
+      try { localStorage.setItem(`tgcd_pos_${file.id}`, String(Math.floor(v.currentTime))); } catch { /* ignore */ }
+    }
+  }, [file.id]);
+
+  useEffect(() => {
+    if (!isVideo || !url || !videoRef.current) return;
+    try {
+      const saved = Number(localStorage.getItem(`tgcd_pos_${file.id}`) || 0);
+      if (saved > 5) {
+        const v = videoRef.current;
+        const restore = () => { if (v.duration > saved + 5) v.currentTime = saved; };
+        v.addEventListener("loadedmetadata", restore, { once: true });
+      }
+    } catch { /* ignore */ }
+  }, [file.id, isVideo, url]);
 
   const handleVideoSeek = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
     const v = getActiveVideo();
@@ -319,7 +362,7 @@ export function PreviewModal({
   };
 
   usePreviewDocumentLoaders({
-    file, url, isText, isSheet, isDocx, isDsd, isEpub,
+    file, url, isText, isSheet, isDocx, isDsd: false, isEpub,
     setTextContent, setWorkbookRef, setSheetNames, setSheetData,
     docxContainerRef, setLoadingDocx, setDsdLoading, setDsdError, setDsdDecodedUrl,
     epubContainerRef, renditionRef, setLoadingEpub, setEpubError,
@@ -334,48 +377,22 @@ export function PreviewModal({
     <div className="fixed inset-0 z-50 flex items-center justify-center transition-none" onMouseUp={handlePanEnd} onTouchEnd={handlePanEnd}>
       <div className={`absolute inset-0 preview-overlay ${closing ? "animate-backdrop-exit" : "animate-backdrop-enter"}`} onClick={handleClose} />
       <div className={`relative w-full h-full sm:w-[calc(100%-1.5rem)] sm:h-[calc(100%-1.5rem)] sm:max-w-[1440px] sm:max-h-[960px] bg-[#0a0a0a] sm:rounded-2xl shadow-2xl overflow-hidden flex flex-col ${closing ? "animate-preview-exit" : "animate-preview-enter"}`}>
-        <div className="relative z-30 shrink-0 h-14 sm:h-[3.5rem] px-3 sm:px-4 flex items-center gap-3 bg-[#0a0a0a]/95 border-b border-white/[0.06] select-none backdrop-blur-md">
-          <button onClick={handleClose} className="w-9 h-9 shrink-0 rounded-full bg-white/[0.08] hover:bg-white/[0.15] flex items-center justify-center transition-all duration-200 active:scale-90 cursor-pointer" title="Close (Esc)">
-            ‹
-          </button>
-          <div className="w-8 h-8 rounded-lg bg-white/[0.06] items-center justify-center shrink-0 hidden sm:flex">
-            <FileIcon fileName={file.name} className="w-4 h-4" />
-          </div>
-          <div className="min-w-0 flex-1 flex flex-col justify-center overflow-hidden">
-            <h3 className="font-semibold text-white/95 truncate text-xs sm:text-sm leading-tight">{file.name}</h3>
-            <p className="text-[10px] text-white/40 font-medium truncate mt-0.5 leading-tight">
-              {formatBytes(file.size)} <span className="hidden sm:inline">• {fileDateStr}</span>
-              {file.uploaderName && <span className="hidden md:inline"> • {file.uploaderName}</span>}
-            </p>
-          </div>
-          <div className="flex items-center gap-1.5 shrink-0">
-            <button onClick={() => setShowFileInfo(!showFileInfo)} className={`w-9 h-9 rounded-full flex items-center justify-center transition-all duration-200 cursor-pointer ${showFileInfo ? "bg-[var(--bansify-primary-container)]/25 text-[var(--bansify-inverse-primary)]" : "bg-white/[0.08] hover:bg-white/[0.15] text-white/60 hover:text-white/90"}`} title="File Info">ⓘ</button>
-            {onToggleLike && (
-              <button onClick={onToggleLike} className={`w-9 h-9 rounded-full flex items-center justify-center transition-all duration-200 cursor-pointer ${isLiked ? "bg-yellow-500/25 text-yellow-400" : "bg-white/[0.08] hover:bg-white/[0.15] text-white/60 hover:text-white/90"}`} title="Favourite">★</button>
-            )}
-            {onOpenMoveCopy && (
-              <button onClick={onOpenMoveCopy} className="w-9 h-9 rounded-full bg-white/[0.08] hover:bg-[var(--bansify-primary-container)]/25 text-white/60 hover:text-[var(--bansify-inverse-primary)] flex items-center justify-center transition-all duration-200 cursor-pointer" title="Move or Copy File">⇄</button>
-            )}
-            {onDownload && (
-              <button onClick={() => void onDownload()} className="w-9 h-9 rounded-full bg-white/[0.08] hover:bg-[var(--bansify-primary-container)]/25 text-white/60 hover:text-[var(--bansify-inverse-primary)] flex items-center justify-center transition-all duration-200 cursor-pointer" title="Download">↓</button>
-            )}
-            <button onClick={handleClose} className="w-9 h-9 rounded-full bg-white/[0.08] hover:bg-red-500/25 text-white/60 hover:text-red-400 flex items-center justify-center transition-all duration-200 cursor-pointer" title="Close">✕</button>
-          </div>
-        </div>
-
-        {showFileInfo && (
-          <div className="absolute right-4 top-16 z-40 bg-[#1a1a1e] border border-white/10 rounded-xl p-4 w-64 shadow-2xl animate-spring-in text-left space-y-3">
-            <p className="text-[10px] uppercase tracking-widest text-white/40 font-bold">File Details</p>
-            <div className="space-y-2 text-xs">
-              <div className="flex justify-between"><span className="text-white/50">Name</span><span className="text-white/90 font-medium truncate ml-3 text-right max-w-[140px]">{file.name}</span></div>
-              <div className="flex justify-between"><span className="text-white/50">Size</span><span className="text-white/90 font-medium">{formatBytes(file.size)}</span></div>
-              <div className="flex justify-between"><span className="text-white/50">Date</span><span className="text-white/90 font-medium">{fileDateStr}</span></div>
-              <div className="flex justify-between"><span className="text-white/50">Extension</span><span className="text-white/90 font-medium">.{ext}</span></div>
-              {file.mimeType && <div className="flex justify-between"><span className="text-white/50">MIME</span><span className="text-white/90 font-medium truncate ml-3 text-right max-w-[140px]">{file.mimeType}</span></div>}
-              <div className="flex justify-between"><span className="text-white/50">ID</span><span className="text-white/90 font-mono text-[10px]">{file.id}</span></div>
-            </div>
-          </div>
-        )}
+        <PreviewHeaderBar
+          file={file}
+          ext={ext}
+          fileDateStr={fileDateStr}
+          hasPrev={hasPrev}
+          hasNext={hasNext}
+          onPrevFile={onPrevFile}
+          onNextFile={onNextFile}
+          showFileInfo={showFileInfo}
+          onToggleFileInfo={() => setShowFileInfo(!showFileInfo)}
+          isLiked={isLiked}
+          onToggleLike={onToggleLike}
+          onOpenMoveCopy={onOpenMoveCopy}
+          onDownload={onDownload}
+          onClose={handleClose}
+        />
 
         <div className="relative flex-1 min-h-0 overflow-hidden bg-black">
           {!url ? (
@@ -433,7 +450,7 @@ export function PreviewModal({
               )}
               {isAudio && (
                 <AudioPreviewView
-                  file={file} url={url} isDsd={isDsd} isDsdFile={isDsdFile}
+                  file={file} url={url} isDsd={false} isDsdFile={isDsdFile}
                   dsdLoading={dsdLoading} dsdError={dsdError} dsdDecodedUrl={dsdDecodedUrl}
                   audioRef={audioRef} canvasRef={canvasRef} audioPlaying={audioPlaying}
                   setAudioPlaying={setAudioPlaying} audioTime={audioTime}
@@ -446,6 +463,7 @@ export function PreviewModal({
               )}
               {isText && <TextPreviewView isTextLoading={isTextLoading} textContent={textContent} />}
               {isPdf && <PdfPreviewView file={file} url={url} onDownload={onDownload} />}
+              {isArchive && <PreviewArchiveView url={url} fileName={file.name} />}
               {isSheet && (
                 <SheetPreviewView
                   isSheetLoading={isSheetLoading} sheetNames={sheetNames}
@@ -464,7 +482,7 @@ export function PreviewModal({
                   epubContainerRef={epubContainerRef} renditionRef={renditionRef}
                 />
               )}
-              {!isImage && !isVideo && !isAudio && !isText && !isPdf && !isSheet && !isDocx && !isEpub && (
+              {!isImage && !isVideo && !isAudio && !isText && !isPdf && !isArchive && !isSheet && !isDocx && !isEpub && (
                 <div className="text-center p-8">
                   <div className="w-16 h-16 mx-auto rounded-2xl bg-white/[0.06] flex items-center justify-center mb-4">
                     <FileIcon fileName={file.name} className="w-8 h-8" />

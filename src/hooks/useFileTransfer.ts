@@ -2,13 +2,15 @@ import { useCallback, useState, useRef, type MutableRefObject, type Dispatch, ty
 import { TelegramClient } from "@mtcute/web";
 import { listFilesInTopic, deleteDriveFile } from "../lib/downloader";
 import { ensureConnected } from "../lib/client";
+import { isDriveGroupMissingError } from "../lib/driveErrors";
 import type { DriveFile, DriveConfig } from "../types";
 import { loadTopicFilesFromDB, saveTopicFilesToDB, deleteTopicFilesFromDB } from "../lib/db";
 
 export function useFileTransfer(
   fileCache: MutableRefObject<Map<number, DriveFile[]>>,
   activeTopicIdRef: MutableRefObject<number | null>,
-  setFiles: Dispatch<SetStateAction<DriveFile[]>>
+  setFiles: Dispatch<SetStateAction<DriveFile[]>>,
+  onFolderCountChange?: (topicId: number, count: number) => void
 ) {
   const [indexing, setIndexing] = useState(false);
   const indexingRef = useRef(false);
@@ -44,25 +46,24 @@ export function useFileTransfer(
 
       for (let i = 0; i < allIdsToForward.length; i += BATCH_SIZE) {
         const slice = allIdsToForward.slice(i, i + BATCH_SIZE);
-        try {
-          const forwardedMsgs = await client.forwardMessagesById({
-            fromChatId: chatIdNumber,
-            toChatId: chatIdNumber,
-            messages: slice,
-            toThreadId: targetFolderId > 0 ? targetFolderId : undefined,
-            noAuthor: true,
-          });
+        const forwardedMsgs = await client.forwardMessagesById({
+          fromChatId: chatIdNumber,
+          toChatId: chatIdNumber,
+          messages: slice,
+          toThreadId: targetFolderId > 0 ? targetFolderId : undefined,
+          noAuthor: true,
+        });
 
-          if (forwardedMsgs && forwardedMsgs.length === slice.length) {
-            slice.forEach((oldId, idx) => {
-              forwardedMap.set(oldId, forwardedMsgs[idx].id);
-            });
-          } else {
-            slice.forEach((oldId) => forwardedMap.set(oldId, oldId));
-          }
-        } catch {
-          slice.forEach((oldId) => forwardedMap.set(oldId, oldId));
+        if (!forwardedMsgs || forwardedMsgs.length !== slice.length) {
+          throw new Error("Failed to duplicate file chunks into destination folder.");
         }
+        slice.forEach((oldId, idx) => {
+          const clonedId = forwardedMsgs[idx]?.id;
+          if (!clonedId || clonedId === oldId) {
+            throw new Error("Telegram returned invalid forwarded message ID.");
+          }
+          forwardedMap.set(oldId, clonedId);
+        });
       }
 
       const newThumbId = hasThumb ? forwardedMap.get(file.manifest.thumb!) : undefined;
@@ -266,7 +267,10 @@ export function useFileTransfer(
           if (indexingGenRef.current !== gen) return;
           if (dbFiles) {
             fileCache.current.set(folder.id, dbFiles);
+            onFolderCountChange?.(folder.id, dbFiles.length);
           }
+        } else {
+          onFolderCountChange?.(folder.id, fileCache.current.get(folder.id)!.length);
         }
       }
 
@@ -288,6 +292,7 @@ export function useFileTransfer(
             if (indexingGenRef.current !== gen) break;
             fileCache.current.set(folder.id, result);
             void saveTopicFilesToDB(folder.id, result, config.chatId);
+            onFolderCountChange?.(folder.id, result.length);
             if (activeTopicIdRef.current === folder.id) {
               setFiles(result);
             }
@@ -295,6 +300,10 @@ export function useFileTransfer(
             setIndexingProgress({ current: completed, total: folders.length });
             await new Promise((resolve) => setTimeout(resolve, 150));
           } catch (err) {
+            if (isDriveGroupMissingError(err)) {
+              indexingGenRef.current++;
+              break;
+            }
             const attempt = (attempts.get(folder.id) || 0) + 1;
             attempts.set(folder.id, attempt);
             if (attempt <= 5) {
@@ -320,7 +329,7 @@ export function useFileTransfer(
       setIndexing(false);
       indexingRef.current = false;
     },
-    [activeTopicIdRef, fileCache, setFiles]
+    [activeTopicIdRef, fileCache, onFolderCountChange, setFiles]
   );
 
   const deleteFilesBatch = useCallback(

@@ -1,31 +1,50 @@
-import { useState, useCallback, useRef } from "react";
+import { useState, useCallback, useRef, useEffect } from "react";
 import type { TelegramClient } from "@mtcute/web";
-import { downloadFile as downloadFileLib } from "../lib/downloader";
+import JSZip from "jszip";
+import {
+  downloadFile as downloadFileLib,
+  downloadFileToMemory,
+} from "../lib/downloader";
 import { ensureConnected } from "../lib/client";
+import { runWithConcurrency } from "../lib/async";
+import {
+  listOfflinePinnedFileIds,
+  loadOfflinePinnedFile,
+  removeOfflinePinnedFile,
+  saveOfflinePinnedFile,
+} from "../lib/db";
 import type { DriveConfig, DriveFile, DownloadProgress } from "../types";
 
-async function runWithConcurrency<T>(
-  tasks: (() => Promise<T>)[],
-  concurrency: number
-): Promise<T[]> {
-  const results: T[] = [];
-  let index = 0;
-  async function worker() {
-    while (index < tasks.length) {
-      const current = index++;
-      results[current] = await tasks[current]();
-    }
-  }
-  await Promise.all(
-    Array.from({ length: Math.min(concurrency, tasks.length) }).map(() => worker())
-  );
-  return results;
+export interface UseFileDownloadsOptions {
+  onDownloadError?: (message: string) => void;
+  onOfflinePinChange?: (pinnedCount: number) => void;
 }
 
-export function useFileDownloads() {
+function triggerBlobDownload(blob: Blob, fileName: string): void {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = fileName;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+
+export function useFileDownloads(options?: UseFileDownloadsOptions) {
+  const optionsRef = useRef(options);
+  useEffect(() => {
+    optionsRef.current = options;
+  }, [options]);
+
   const [downloadProgress, setDownloadProgress] = useState<DownloadProgress | null>(null);
+  const [pinnedFileIds, setPinnedFileIds] = useState<Set<number>>(new Set());
   const downloadAbortControllers = useRef<Map<string, AbortController>>(new Map());
   const batchAbortController = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    void listOfflinePinnedFileIds().then((ids) => setPinnedFileIds(ids));
+  }, []);
 
   const downloadFile = useCallback(
     async (client: TelegramClient, config: DriveConfig, file: DriveFile) => {
@@ -43,7 +62,13 @@ export function useFileDownloads() {
         totalBytes: file.size,
         speedBps: 0,
       });
+
       try {
+        const offlineBlob = await loadOfflinePinnedFile(file.id);
+        if (offlineBlob) {
+          triggerBlobDownload(offlineBlob, file.name);
+          return;
+        }
         await ensureConnected();
         await downloadFileLib(
           client,
@@ -62,6 +87,10 @@ export function useFileDownloads() {
           controller.signal
         );
       } catch (err) {
+        if (!(err instanceof DOMException && err.name === "AbortError")) {
+          const msg = err instanceof Error ? err.message : `Failed to download "${file.name}".`;
+          optionsRef.current?.onDownloadError?.(msg);
+        }
         console.error("Download failed:", err);
       } finally {
         downloadAbortControllers.current.delete(downloadId);
@@ -74,6 +103,10 @@ export function useFileDownloads() {
   const downloadFilesBatch = useCallback(
     async (client: TelegramClient, config: DriveConfig, filesToDownload: DriveFile[]) => {
       if (filesToDownload.length === 0) return;
+      if (filesToDownload.length === 1) {
+        await downloadFile(client, config, filesToDownload[0]);
+        return;
+      }
 
       if (batchAbortController.current) {
         batchAbortController.current.abort();
@@ -87,8 +120,9 @@ export function useFileDownloads() {
 
       const totalBytes = filesToDownload.reduce((sum, file) => sum + file.size, 0);
       const downloadedById = new Map<number, number>();
+      const blobsByName = new Map<string, Blob>();
       const startedAt = performance.now();
-      const label = `${filesToDownload.length} files`;
+      const label = `${filesToDownload.length} files (ZIP)`;
 
       const emitProgress = () => {
         const downloadedBytes = Array.from(downloadedById.values()).reduce((sum, bytes) => sum + bytes, 0);
@@ -110,6 +144,15 @@ export function useFileDownloads() {
         speedBps: 0,
       });
 
+      const usedNames = new Map<string, number>();
+      const uniqueZipName = (rawName: string) => {
+        const count = usedNames.get(rawName) || 0;
+        usedNames.set(rawName, count + 1);
+        if (count === 0) return rawName;
+        const dot = rawName.lastIndexOf(".");
+        return dot > 0 ? `${rawName.slice(0, dot)} (${count})${rawName.slice(dot)}` : `${rawName} (${count})`;
+      };
+
       const tasks = filesToDownload.map((file) => async () => {
         if (signal.aborted) return;
         const downloadId = `${file.id}-${Date.now()}`;
@@ -119,17 +162,24 @@ export function useFileDownloads() {
         signal.addEventListener("abort", onMasterAbort);
 
         try {
-          await ensureConnected();
-          await downloadFileLib(
-            client,
-            config,
-            file.manifest,
-            (downloaded) => {
-              downloadedById.set(file.id, downloaded);
-              emitProgress();
-            },
-            controller.signal
-          );
+          let blob = await loadOfflinePinnedFile(file.id);
+          if (!blob) {
+            await ensureConnected();
+            blob = await downloadFileToMemory(
+              client,
+              config,
+              file.manifest,
+              (downloaded) => {
+                downloadedById.set(file.id, downloaded);
+                emitProgress();
+              },
+              controller.signal
+            );
+          } else {
+            downloadedById.set(file.id, file.size);
+            emitProgress();
+          }
+          blobsByName.set(uniqueZipName(file.name), blob);
         } catch (err) {
           console.error(`Download failed for ${file.name}:`, err);
         } finally {
@@ -138,30 +188,61 @@ export function useFileDownloads() {
         }
       });
 
-      let abortHandler: (() => void) | null = null;
-      const abortPromise = new Promise<never>((_, reject) => {
-        abortHandler = () => reject(new DOMException("Download aborted", "AbortError"));
-        signal.addEventListener("abort", abortHandler);
-      });
-
       try {
-        const batchPromise = runWithConcurrency(tasks, 3);
-        await Promise.race([batchPromise, abortPromise]);
+        await runWithConcurrency(tasks, 3, signal);
+        if (signal.aborted || blobsByName.size === 0) {
+          if (!signal.aborted && blobsByName.size === 0) {
+            optionsRef.current?.onDownloadError?.("Failed to download selected files.");
+          }
+          return;
+        }
+        const zip = new JSZip();
+        for (const [entryName, blob] of blobsByName) {
+          zip.file(entryName, blob);
+        }
+        const archiveBlob = await zip.generateAsync({ type: "blob" });
+        triggerBlobDownload(archiveBlob, `bansify-drive-${Date.now()}.zip`);
       } catch (err) {
-        console.warn("Batch download aborted:", err);
+        if (!(err instanceof DOMException && err.name === "AbortError")) {
+          optionsRef.current?.onDownloadError?.("Batch ZIP download failed.");
+        }
+        console.warn("Batch download aborted or failed:", err);
       } finally {
-        if (abortHandler) signal.removeEventListener("abort", abortHandler);
         setDownloadProgress(null);
         batchAbortController.current = null;
       }
     },
-    []
+    [downloadFile]
+  );
+
+  const toggleOfflinePin = useCallback(
+    async (client: TelegramClient, config: DriveConfig, file: DriveFile): Promise<boolean> => {
+      if (pinnedFileIds.has(file.id)) {
+        await removeOfflinePinnedFile(file.id);
+        setPinnedFileIds((prev) => {
+          const next = new Set(prev);
+          next.delete(file.id);
+          optionsRef.current?.onOfflinePinChange?.(next.size);
+          return next;
+        });
+        return false;
+      }
+      await ensureConnected();
+      const blob = await downloadFileToMemory(client, config, file.manifest);
+      await saveOfflinePinnedFile(file.id, blob, file.name);
+      setPinnedFileIds((prev) => {
+        const next = new Set(prev);
+        next.add(file.id);
+        optionsRef.current?.onOfflinePinChange?.(next.size);
+        return next;
+      });
+      return true;
+    },
+    [pinnedFileIds]
   );
 
   const cancelDownload = useCallback(() => {
-    if (batchAbortController.current) {
-      batchAbortController.current.abort();
-    }
+    if (batchAbortController.current) batchAbortController.current.abort();
     downloadAbortControllers.current.forEach((controller) => controller.abort());
     downloadAbortControllers.current.clear();
     setDownloadProgress(null);
@@ -177,8 +258,10 @@ export function useFileDownloads() {
 
   return {
     downloadProgress,
+    pinnedFileIds,
     downloadFile,
     downloadFilesBatch,
+    toggleOfflinePin,
     cancelDownload,
     resetDownloads,
   };

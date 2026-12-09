@@ -10,13 +10,16 @@ import { loadFilePreviewUrl, useSsoVaultBootAndSync } from "./lib/previewSetup";
 import { useTheme } from "./hooks/useTheme";
 import { useJoinUpdateChannel } from "./hooks/useJoinUpdateChannel";
 import type { DriveFile, TopicFolder, GothwadSsoUser, GothwadAccountItem } from "./types";
-import { ensureBotIsAdmin, DEFAULT_WORKER_URL, BOT_USERNAME } from "./lib/bot";
-import { getCurrentAuthuser, getShareIdFromUrl, unlinkDriveVault } from "./lib/bansifySso";
+import { DEFAULT_WORKER_URL } from "./lib/bot";
+import { getCurrentAuthuser, getShareIdFromUrl } from "./lib/bansifySso";
 import { DriveShell } from "./components/design/DriveShell";
 import { UploadFab } from "./components/design/UploadFab";
-import { resolveUploadTargetFolder, useShellUpload } from "./hooks/useShellUpload";
+import { useShellUpload } from "./hooks/useShellUpload";
 import { useShellNav } from "./hooks/useShellNav";
 import { useSsoSessionActions } from "./hooks/useSsoSessionActions";
+import { useUploadQueueWithConflicts } from "./hooks/useUploadQueueWithConflicts";
+import { useDriveLifecycleAndTrash } from "./hooks/useDriveLifecycleAndTrash";
+import { useDriveAccountActions } from "./hooks/useDriveAccountActions";
 
 const Dashboard = lazy(() => import("./components/drive/Dashboard").then((m) => ({ default: m.Dashboard })));
 const AppModals = lazy(() => import("./components/drive/AppModals").then((m) => ({ default: m.AppModals })));
@@ -26,39 +29,28 @@ export default function App() {
   const {
     authState, connected, client, userProfile, accounts, activeAccountId,
     tryAutoConnect, connectWithSessionString, disconnectSessionForSwitch,
-    getActiveSessionString, startAuth, submitOtp, submitPassword,
+    getActiveSessionString, startAuth, startQrAuth, cancelQrAuth, submitOtp, submitPassword,
     beginAddAccount, switchAccount, removeAccount, logout, clearCache,
   } = useAuth();
 
   const {
     driveConfig, topics, syncing, syncStatus, hydrateCachedDrive, verifyOrRecoverDrive,
-    initDrive, addFolder, removeFolder, renameFolder, filterTopics, resetDrive,
+    initDrive, addFolder, removeFolder, renameFolder, customizeFolder, ensureTrashFolder, filterTopics, resetDrive,
   } = useDrive();
 
   const [activeFolderId, setActiveFolderId] = useState<number | null>(null);
-  const [toast, setToast] = useState<{ show: boolean; message: string; type: "success" | "error" | "info" }>({
-    show: false, message: "", type: "info",
-  });
-  const toastTimeoutRef = useRef<number | null>(null);
-  const triggerToast = useCallback((message: string, type: "success" | "error" | "info" = "info") => {
-    if (toastTimeoutRef.current) window.clearTimeout(toastTimeoutRef.current);
-    setToast({ show: true, message, type });
-    toastTimeoutRef.current = window.setTimeout(() => setToast((t) => ({ ...t, show: false })), 4000);
-  }, []);
-
   const {
     files, loadingFiles, uploads, downloadProgress, loadFiles, uploadFile,
-    downloadFile, downloadFilesBatch, cancelUpload, cancelDownload, deleteFile,
-    renameFile, filterFiles, indexing, indexAllFolders,
+    downloadFile, downloadFilesBatch, cancelUpload, pauseUpload, resumeUpload, retryUpload, dismissUpload,
+    cancelDownload, deleteFile, renameFile, filterFiles, indexing, indexAllFolders,
     getRecentFiles, getAllFiles, deleteFilesBatch, moveFilesBatch, copyFilesBatch,
-    favouriteFiles, loadFavourites, toggleFavourite, resetFiles,
+    favouriteFiles, loadFavourites, toggleFavourite, hydrateAllCachedTopics, resetFiles,
   } = useFiles({
     getTopicTitle: (id) => topics.find((t) => t.id === id)?.title,
     onRecoverDeletedDrive: (tgClient, failedConfig, topicTitle) =>
       verifyOrRecoverDrive(tgClient, { failedChatId: failedConfig.chatId, requiredTopicTitle: topicTitle }),
     onDriveRecoveredDuringOp: (nextTopicId) => {
       if (typeof nextTopicId === "number") setActiveFolderId((prev) => (prev !== null ? nextTopicId : prev));
-      triggerToast("Previous Drive group was unavailable on Telegram. Created a new Drive group automatically.", "info");
     },
   });
 
@@ -88,29 +80,23 @@ export default function App() {
     previewUrlRef.current = null;
   }, []);
 
-  const [fileSharingEnabled, setFileSharingEnabled] = useState<boolean>(() => localStorage.getItem("tg_file_sharing_enabled") === "true");
   const [workerUrl] = useState<string>(() => localStorage.getItem("tg_worker_url") || DEFAULT_WORKER_URL);
   const [sharingFile, setSharingFile] = useState<DriveFile | null>(null);
+  const [sharingBundleFiles, setSharingBundleFiles] = useState<DriveFile[] | undefined>(undefined);
   const [receiveShareHash, setReceiveShareHash] = useState<string>(() => getShareIdFromUrl() || "");
   const [receiveShareOpen, setReceiveShareOpen] = useState<boolean>(() => Boolean(getShareIdFromUrl()));
   const [renameTarget, setRenameTarget] = useState<{ type: "file" | "folder"; file?: DriveFile; folder?: TopicFolder } | null>(null);
 
-  const handleToggleFileSharing = async () => {
-    const nextState = !fileSharingEnabled;
-    setFileSharingEnabled(nextState);
-    localStorage.setItem("tg_file_sharing_enabled", String(nextState));
-    if (nextState) {
-      if (client && driveConfig) {
-        triggerToast(`Checking @${BOT_USERNAME} admin permissions...`, "info");
-        const status = await ensureBotIsAdmin(client, driveConfig);
-        triggerToast(status.message, status.success ? "success" : "error");
-      } else {
-        triggerToast("File sharing enabled. Bot will be auto-invited once connected.", "info");
-      }
-    } else {
-      triggerToast("File sharing disabled.", "info");
-    }
-  };
+  const previewListForNav = activeFolderId !== null ? files : getAllFiles();
+  const handlePreviewRef = useRef<(f: DriveFile) => Promise<void>>(async () => {});
+  const {
+    toasts, triggerToast, dismissToast, offline, swUpdateReady, reloadForUpdate,
+    deleteOrTrashFile, deleteOrTrashBatch, hasPrev, hasNext, handlePrevPreview, handleNextPreview,
+  } = useDriveLifecycleAndTrash({
+    client, driveConfig, topics, activeFolderId, previewList: previewListForNav, previewFile,
+    ensureTrashFolder, moveFilesBatch, deleteFile, deleteFilesBatch, hydrateAllCachedTopics,
+    onPreview: (f) => handlePreviewRef.current(f),
+  });
 
   const [confirmState, setConfirmState] = useState<{
     show: boolean; title: string; message: string; onConfirm: () => void | Promise<void>;
@@ -129,15 +115,22 @@ export default function App() {
   const { showJoinPrompt, joiningChannel, handleJoinUpdateChannel, handleSkipJoinChannel } =
     useJoinUpdateChannel(client, connected, userProfile, triggerToast);
 
+  const allFilesList = getAllFiles();
+  const totalBytesUsed = useMemo(() => allFilesList.reduce((acc, item) => acc + (item.size || 0), 0), [allFilesList]);
   const storageLimitBytes = ssoUser?.storageLimitBytes ?? 15 * 1024 * 1024 * 1024;
+
+  const {
+    conflictFile, conflictExistingFile, conflictRemainingCount,
+    resolveConflict, closeConflict, uploadEntries,
+  } = useUploadQueueWithConflicts({
+    client, driveConfig, topics, activeFolderId, allFiles: allFilesList, uploadFile, deleteFile, triggerToast,
+  });
+
   const { uploadInputRef, triggerUpload, handleUploadInput } = useShellUpload({
-    client, driveConfig, activeFolderId, topics, uploadFile, triggerToast,
+    client, driveConfig, activeFolderId, topics, uploadFile, onUploadEntries: (list) => uploadEntries(list), triggerToast,
   });
 
   const { handleNavSelect } = useShellNav({ setShellSection, setActiveFolderId, setNavOpen });
-
-  const allFilesList = getAllFiles();
-  const totalBytesUsed = useMemo(() => allFilesList.reduce((acc, item) => acc + (item.size || 0), 0), [allFilesList]);
 
   const {
     startupState, vaultSyncState, retryStartup, retryVaultSave,
@@ -201,18 +194,6 @@ export default function App() {
     return () => window.clearTimeout(timer);
   }, [client, driveConfig, topics, indexing, indexAllFolders]);
 
-  const botCheckedRef = useRef<string | null>(null);
-  useEffect(() => {
-    if (!client || !driveConfig?.chatId || !fileSharingEnabled) return;
-    const key = `${driveConfig.chatId}`;
-    if (botCheckedRef.current === key) return;
-    const timer = window.setTimeout(() => {
-      botCheckedRef.current = key;
-      ensureBotIsAdmin(client, driveConfig).catch(() => {});
-    }, 2500);
-    return () => window.clearTimeout(timer);
-  }, [client, driveConfig, fileSharingEnabled]);
-
   useEffect(() => {
     if (client && driveConfig && activeFolderId !== null) void loadFiles(client, driveConfig, activeFolderId);
   }, [client, driveConfig, activeFolderId, loadFiles]);
@@ -232,6 +213,21 @@ export default function App() {
     resetDrive();
     resetFiles();
   }, [closePreviewState, resetDrive, resetFiles]);
+
+  const handleLogout = useCallback(async () => {
+    await logout();
+    resetLocalWorkspace();
+  }, [logout, resetLocalWorkspace]);
+
+  const {
+    fileSharingEnabled,
+    handleToggleFileSharing,
+    handleUnlinkVault,
+    handleClearCache,
+  } = useDriveAccountActions({
+    client, driveConfig, authuser, ssoUser, logout, clearCache, resetLocalWorkspace,
+    retryStartup, triggerConfirm, triggerToast,
+  });
 
   const handlePreview = useCallback(
     async (file: DriveFile) => {
@@ -254,6 +250,7 @@ export default function App() {
     },
     [client, driveConfig, revokePreviewBlobUrl]
   );
+  useEffect(() => { handlePreviewRef.current = handlePreview; }, [handlePreview]);
 
   const handleConfirmRename = useCallback(
     async (newName: string) => {
@@ -272,41 +269,6 @@ export default function App() {
     },
     [client, driveConfig, renameFolder, renameFile, renameTarget, previewFile]
   );
-
-  const handleLogout = useCallback(async () => {
-    await logout();
-    resetLocalWorkspace();
-  }, [logout, resetLocalWorkspace]);
-
-  const handleUnlinkVault = useCallback(() => {
-    triggerConfirm(
-      "Unlink Encrypted Cloud Vault",
-      `This will permanently unlink the encrypted Telegram session stored in Cloudflare D1 for ${ssoUser?.email || "your account"}. Your files inside Telegram remain intact. Proceed?`,
-      async () => {
-        const unlinked = await unlinkDriveVault(authuser, { expectedUserId: ssoUser?.id });
-        if (!unlinked) {
-          triggerToast("Failed to unlink cloud vault.", "error");
-          return;
-        }
-        await logout();
-        resetLocalWorkspace();
-        retryStartup();
-        triggerToast("Encrypted cloud vault unlinked.", "success");
-      }
-    );
-  }, [authuser, ssoUser, logout, resetLocalWorkspace, retryStartup, triggerConfirm, triggerToast]);
-
-  const handleClearCache = useCallback(() => {
-    triggerConfirm(
-      "Clear Local Browser Cache",
-      "This will clear local browser cache and disconnect local sessions on this device. Your encrypted cloud vault in D1 is preserved unless you explicitly unlink it.",
-      async () => {
-        await clearCache();
-        resetLocalWorkspace();
-        triggerToast("Local browser cache cleared.", "success");
-      }
-    );
-  }, [clearCache, resetLocalWorkspace, triggerConfirm, triggerToast]);
 
   const {
     redirectingToSso,
@@ -363,7 +325,8 @@ export default function App() {
         exportLegacySessionBackup={exportLegacySessionBackup}
         forceResetCorruptVaultAndRelink={forceResetCorruptVaultAndRelink}
         setManualRelinkOpen={setManualRelinkOpen}
-        startAuth={startAuth} submitOtp={submitOtp} submitPassword={submitPassword}
+        startAuth={startAuth} startQrAuth={startQrAuth} cancelQrAuth={cancelQrAuth}
+        submitOtp={submitOtp} submitPassword={submitPassword}
         onSwitchSsoAccount={handleSwitchSsoAccount} onSignOutSsoSlot={handleSignOutSsoSlot}
         onSignOutAllSso={handleSignOutAllSso} onUnlinkVault={handleUnlinkVault}
         authReturnError={authReturnError}
@@ -413,6 +376,7 @@ export default function App() {
           onFolderClick={setActiveFolderId} onBackToRoot={() => setActiveFolderId(null)}
           onCreateFolder={async (name) => { if (client) await addFolder(client, name); }}
           onRenameFolder={(folder) => setRenameTarget({ type: "folder", folder })}
+          onCustomizeFolder={(topicId, colorTag, iconName) => customizeFolder(topicId, { colorTag, iconName })}
           onDeleteFolder={(id) => {
             if (!client) return;
             triggerConfirm("Delete Folder", "Are you sure you want to delete this folder and all its contents?", async () => {
@@ -421,24 +385,31 @@ export default function App() {
               triggerToast("Folder deleted successfully.", "success");
             });
           }}
-          onFileDrop={async (dropped) => {
-            if (!client || !driveConfig || dropped.length === 0) return;
-            const target = resolveUploadTargetFolder(activeFolderId, topics);
-            const results = await Promise.allSettled(dropped.map((f) => uploadFile(client, driveConfig, target.id, f)));
-            const failed = results.filter((r) => r.status === "rejected").length;
-            if (failed > 0) triggerToast(`${failed} of ${dropped.length} upload(s) failed.`, "error");
-            else triggerToast(`Uploaded ${dropped.length} file${dropped.length === 1 ? "" : "s"} to ${target.title}.`, "success");
+          onDropFilesToFolder={(folderId, dropped) => {
+            void uploadEntries(dropped.map((file) => ({ file })), folderId);
+          }}
+          onMoveFileIdsToFolder={async (folderId, fileIds) => {
+            const list = allFilesList.filter((f) => fileIds.includes(f.id));
+            if (client && driveConfig && list.length > 0) {
+              const ok = await moveFilesBatch(client, driveConfig, list, folderId);
+              if (ok) triggerToast("Moved files to folder.", "success");
+            }
+          }}
+          onRefreshFolder={() => {
+            if (client && driveConfig && activeFolderId !== null) void loadFiles(client, driveConfig, activeFolderId, true);
+          }}
+          onFileDrop={(dropped, subPaths) => {
+            void uploadEntries(dropped.map((file, i) => ({ file, subPath: subPaths?.[i] || undefined })));
           }}
           onDownload={async (file) => { if (client && driveConfig) await downloadFile(client, driveConfig, file); }}
           onDownloadFilesBatch={(batch) => downloadFilesBatch(client!, driveConfig!, batch)}
-          onCancelUpload={cancelUpload} onCancelDownload={cancelDownload}
+          onCancelUpload={cancelUpload} onPauseUpload={pauseUpload} onResumeUpload={resumeUpload}
+          onRetryUpload={(id) => { void retryUpload(id); }}
+          onDismissUpload={dismissUpload} onCancelDownload={cancelDownload}
           onRenameFile={(file) => setRenameTarget({ type: "file", file })}
           onDeleteFile={(file) => {
             if (!client || !driveConfig) return;
-            triggerConfirm("Delete File", `Are you sure you want to delete "${file.name}"?`, async () => {
-              await deleteFile(client, driveConfig, file);
-              triggerToast("File deleted successfully.", "success");
-            });
+            triggerConfirm("Delete File", `Remove "${file.name}"?`, () => deleteOrTrashFile(file));
           }}
           onMoveFile={async (filesToMove, targetFolderId) => (client && driveConfig ? moveFilesBatch(client, driveConfig, filesToMove, targetFolderId) : false)}
           onCopyFile={async (filesToCopy, targetFolderId) => (client && driveConfig ? copyFilesBatch(client, driveConfig, filesToCopy, targetFolderId) : false)}
@@ -448,12 +419,14 @@ export default function App() {
           onRemoveAccount={removeAccount} activeFolderId={activeFolderId}
           filterTopics={filterTopics} filterFiles={filterFiles} onPreview={handlePreview}
           allFiles={allFilesList} recentFiles={getRecentFiles(12)}
-          onDeleteFilesBatch={(filesToDel) => deleteFilesBatch(client!, driveConfig!, filesToDel)}
+          onDeleteFilesBatch={(filesToDel) => deleteOrTrashBatch(filesToDel)}
           theme={theme} setTheme={setTheme}
           onJoinUpdateChannel={handleJoinUpdateChannel} joiningChannel={joiningChannel}
           onClearCache={handleClearCache} triggerConfirm={triggerConfirm} triggerToast={triggerToast}
           favouriteChunks={favouriteChunks} onToggleLike={handleToggleLike}
           onShare={(file) => setSharingFile(file)}
+          onShareFilesBatch={(list) => setSharingBundleFiles(list)}
+          onUploadClick={triggerUpload}
           fileSharingEnabled={fileSharingEnabled} onToggleFileSharing={handleToggleFileSharing}
           onOpenReceiveShare={(hash?: string) => { setReceiveShareHash(hash || ""); setReceiveShareOpen(true); }}
           ssoUser={ssoUser}
@@ -470,10 +443,12 @@ export default function App() {
           favouriteChunks={favouriteChunks} onToggleLike={handleToggleLike}
           onDownload={async (f) => { if (client && driveConfig) await downloadFile(client, driveConfig, f); }}
           onClosePreview={closePreviewState}
+          hasPrev={hasPrev} hasNext={hasNext} onPrevFile={handlePrevPreview} onNextFile={handleNextPreview}
           previewMoveCopyFile={previewMoveCopyFile} setPreviewMoveCopyFile={setPreviewMoveCopyFile}
           onMoveFile={async (fList, targetId) => (client && driveConfig ? moveFilesBatch(client, driveConfig, fList, targetId) : false)}
           onCopyFile={async (fList, targetId) => (client && driveConfig ? copyFilesBatch(client, driveConfig, fList, targetId) : false)}
-          sharingFile={sharingFile} setSharingFile={setSharingFile}
+          sharingFile={sharingFile} sharingBundleFiles={sharingBundleFiles} setSharingFile={setSharingFile}
+          onCloseShare={() => setSharingBundleFiles(undefined)}
           receiveShareOpen={receiveShareOpen} receiveShareHash={receiveShareHash} workerUrl={workerUrl}
           onCloseReceiveShare={() => { setReceiveShareOpen(false); setReceiveShareHash(""); }}
           onReceiveShareSuccess={(targetTopicId) => {
@@ -486,7 +461,11 @@ export default function App() {
           onConfirmRename={handleConfirmRename}
           showJoinPrompt={showJoinPrompt} joiningChannel={joiningChannel}
           onSkipJoinChannel={handleSkipJoinChannel} onJoinUpdateChannel={handleJoinUpdateChannel}
-          toast={toast} confirmState={confirmState}
+          toasts={toasts} onDismissToast={dismissToast} offline={offline}
+          swUpdateReady={swUpdateReady} onReloadForUpdate={reloadForUpdate}
+          conflictFile={conflictFile} conflictExistingFile={conflictExistingFile}
+          conflictRemainingCount={conflictRemainingCount} onResolveConflict={resolveConflict} onCloseConflict={closeConflict}
+          confirmState={confirmState}
           onCloseConfirm={() => setConfirmState((prev) => ({ ...prev, show: false }))}
         />
         <UploadFab onUpload={triggerUpload} />

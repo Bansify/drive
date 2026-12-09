@@ -70,6 +70,7 @@ export function useSsoVaultBootAndSync(params: {
   const [vaultSyncState, setVaultSyncState] = useState<VaultSyncState>(INITIAL_VAULT_SYNC_STATE);
   const [retryCounter, setRetryCounter] = useState(0);
 
+  const [vaultStorageUsedBytes, setVaultStorageUsedBytes] = useState<number>(0);
   const bootGenRef = useRef(0);
   const forceOverwriteCorruptRef = useRef(false);
   const activeVaultSessionRef = useRef<string | null>(null);
@@ -181,6 +182,9 @@ export function useSsoVaultBootAndSync(params: {
       }
 
       const vaultSession = bootRes.vault?.session || bootRes.vault?.tgSession || null;
+      if (typeof bootRes.vault?.storageUsedBytes === "number" && bootRes.vault.storageUsedBytes > 0) {
+        setVaultStorageUsedBytes(bootRes.vault.storageUsedBytes);
+      }
       if (vaultSession && vaultSession.length > 10) {
         activeVaultSessionRef.current = vaultSession;
         const vaultFolders = bootRes.vault?.folders || bootRes.vault?.topics;
@@ -425,6 +429,7 @@ export function useSsoVaultBootAndSync(params: {
   return {
     startupState,
     vaultSyncState,
+    vaultStorageUsedBytes,
     retryStartup,
     retryVaultSave: performVaultSave,
     importLegacySessionToVault,

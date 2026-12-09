@@ -59,7 +59,7 @@ export function buildCorsHeaders(request: Request, env: Env): Headers {
     headers.set('Access-Control-Allow-Origin', origin);
     headers.set('Access-Control-Allow-Credentials', 'true');
     headers.set('Vary', 'Origin');
-    headers.set('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
+    headers.set('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
     headers.set(
       'Access-Control-Allow-Headers',
       'Content-Type, Authorization, X-Gothwad-Refresh, X-Bansify-Refresh, X-Gothwad-Authuser, X-Bansify-Authuser, X-Gothwad-Expect-User, X-Bansify-Expect-User',
@@ -112,17 +112,59 @@ export function appendSetCookies(headers: Headers, cookies: string[]): void {
   }
 }
 
+export function generateRequestId(): string {
+  try {
+    return crypto.randomUUID();
+  } catch {
+    return `${Date.now()}-${Math.random().toString(16).slice(2, 10)}`;
+  }
+}
+
+const rateBuckets = new Map<string, { count: number; resetAt: number }>();
+
+export function checkRateLimit(key: string, limit: number, windowMs: number): boolean {
+  const now = Date.now();
+  const entry = rateBuckets.get(key);
+  if (!entry || entry.resetAt <= now) {
+    if (rateBuckets.size > 2000) {
+      for (const [k, v] of rateBuckets) {
+        if (v.resetAt <= now) rateBuckets.delete(k);
+      }
+    }
+    rateBuckets.set(key, { count: 1, resetAt: now + windowMs });
+    return true;
+  }
+  if (entry.count >= limit) return false;
+  entry.count += 1;
+  return true;
+}
+
+export function getClientIp(request: Request): string {
+  return (
+    request.headers.get('CF-Connecting-IP') ||
+    request.headers.get('X-Forwarded-For')?.split(',')[0]?.trim() ||
+    'unknown'
+  );
+}
+
 export function jsonResponse(
   request: Request,
   env: Env,
   data: unknown,
   status = 200,
   setCookies: string[] = [],
+  extraHeaders?: Record<string, string>,
 ): Response {
   const headers = buildCorsHeaders(request, env);
   headers.set('Content-Type', 'application/json; charset=utf-8');
-  headers.set('Cache-Control', 'no-store');
+  headers.set('Cache-Control', extraHeaders?.['Cache-Control'] || 'no-store');
   headers.set('X-Content-Type-Options', 'nosniff');
+  headers.set('X-Request-Id', generateRequestId());
+  if (extraHeaders) {
+    for (const [k, v] of Object.entries(extraHeaders)) {
+      headers.set(k, v);
+    }
+  }
   appendSetCookies(headers, setCookies);
   return new Response(JSON.stringify(data), { status, headers });
 }
@@ -145,10 +187,31 @@ export function errorResponse(
   );
 }
 
-export async function readJsonBody(request: Request): Promise<Record<string, any>> {
+export class PayloadTooLargeError extends Error {
+  constructor(limitBytes: number) {
+    super(`Request body exceeds ${limitBytes} bytes limit.`);
+    this.name = 'PayloadTooLargeError';
+  }
+}
+
+export async function readJsonBody(
+  request: Request,
+  maxBytes = 256 * 1024,
+): Promise<Record<string, any>> {
+  const clHeader = request.headers.get('Content-Length');
+  if (clHeader && Number(clHeader) > maxBytes) {
+    throw new PayloadTooLargeError(maxBytes);
+  }
   try {
-    return (await request.json()) as Record<string, any>;
-  } catch {
+    const raw = await request.text();
+    if (!raw) return {};
+    if (new TextEncoder().encode(raw).length > maxBytes) {
+      throw new PayloadTooLargeError(maxBytes);
+    }
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? (parsed as Record<string, any>) : {};
+  } catch (err) {
+    if (err instanceof PayloadTooLargeError) throw err;
     return {};
   }
 }

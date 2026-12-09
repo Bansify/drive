@@ -1,8 +1,10 @@
 import type { DriveFile } from "../types";
 
 const DB_NAME = "BansifyDriveDB";
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 const STORE_NAME = "folder_index";
+const RESUME_STORE = "upload_resume";
+const OFFLINE_PIN_STORE = "offline_pins";
 
 let _activeScopePrefix = "local:anon:default";
 
@@ -40,6 +42,12 @@ function openDB(): Promise<IDBDatabase> {
       const db = (event.target as IDBOpenDBRequest).result;
       if (!db.objectStoreNames.contains(STORE_NAME)) {
         db.createObjectStore(STORE_NAME);
+      }
+      if (!db.objectStoreNames.contains(RESUME_STORE)) {
+        db.createObjectStore(RESUME_STORE);
+      }
+      if (!db.objectStoreNames.contains(OFFLINE_PIN_STORE)) {
+        db.createObjectStore(OFFLINE_PIN_STORE);
       }
     };
     request.onsuccess = () => resolve(request.result);
@@ -128,4 +136,151 @@ export async function clearAllTopicFilesDB(): Promise<void> {
   } catch (err) {
     console.warn("[IndexedDB] Failed to clear topic index storage:", err);
   }
+}
+
+export async function loadAllCachedTopicsForChat(chatId: string): Promise<Map<number, DriveFile[]>> {
+  const result = new Map<number, DriveFile[]>();
+  try {
+    const db = await openDB();
+    const parts = _activeScopePrefix.split(":");
+    const prefix = `${parts[0] || "local"}:${parts[1] || "anon"}:${chatId.trim()}:`;
+    await new Promise<void>((resolve) => {
+      const tx = db.transaction(STORE_NAME, "readonly");
+      const store = tx.objectStore(STORE_NAME);
+      const req = store.openCursor();
+      req.onsuccess = () => {
+        const cursor = req.result;
+        if (!cursor) {
+          resolve();
+          return;
+        }
+        const key = String(cursor.key || "");
+        if (key.startsWith(prefix) && Array.isArray(cursor.value)) {
+          const topicId = Number(key.slice(prefix.length));
+          if (Number.isFinite(topicId)) {
+            result.set(topicId, cursor.value as DriveFile[]);
+          }
+        }
+        cursor.continue();
+      };
+      req.onerror = () => resolve();
+    });
+  } catch {
+    // ignore storage errors
+  }
+  return result;
+}
+
+export interface UploadResumeRecord {
+  fingerprint: string;
+  chunkMsgIds: number[];
+  chunkSizes: number[];
+  thumbMsgId?: number;
+  updatedAt: number;
+}
+
+export async function saveUploadResumeState(record: UploadResumeRecord): Promise<void> {
+  try {
+    const db = await openDB();
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(RESUME_STORE, "readwrite");
+      const req = tx.objectStore(RESUME_STORE).put(record, record.fingerprint);
+      req.onsuccess = () => resolve();
+      req.onerror = () => reject(req.error);
+    });
+  } catch {
+    // ignore
+  }
+}
+
+export async function loadUploadResumeState(fingerprint: string): Promise<UploadResumeRecord | null> {
+  try {
+    const db = await openDB();
+    return await new Promise<UploadResumeRecord | null>((resolve) => {
+      const tx = db.transaction(RESUME_STORE, "readonly");
+      const req = tx.objectStore(RESUME_STORE).get(fingerprint);
+      req.onsuccess = () => resolve((req.result as UploadResumeRecord) || null);
+      req.onerror = () => resolve(null);
+    });
+  } catch {
+    return null;
+  }
+}
+
+export async function clearUploadResumeState(fingerprint: string): Promise<void> {
+  try {
+    const db = await openDB();
+    await new Promise<void>((resolve) => {
+      const tx = db.transaction(RESUME_STORE, "readwrite");
+      const req = tx.objectStore(RESUME_STORE).delete(fingerprint);
+      req.onsuccess = () => resolve();
+      req.onerror = () => resolve();
+    });
+  } catch {
+    // ignore
+  }
+}
+
+export async function saveOfflinePinnedFile(fileId: number, blob: Blob, fileName: string): Promise<void> {
+  try {
+    const db = await openDB();
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(OFFLINE_PIN_STORE, "readwrite");
+      const req = tx.objectStore(OFFLINE_PIN_STORE).put({ fileId, fileName, blob, savedAt: Date.now() }, String(fileId));
+      req.onsuccess = () => resolve();
+      req.onerror = () => reject(req.error);
+    });
+  } catch {
+    // ignore
+  }
+}
+
+export async function loadOfflinePinnedFile(fileId: number): Promise<Blob | null> {
+  try {
+    const db = await openDB();
+    return await new Promise<Blob | null>((resolve) => {
+      const tx = db.transaction(OFFLINE_PIN_STORE, "readonly");
+      const req = tx.objectStore(OFFLINE_PIN_STORE).get(String(fileId));
+      req.onsuccess = () => resolve((req.result as { blob?: Blob })?.blob || null);
+      req.onerror = () => resolve(null);
+    });
+  } catch {
+    return null;
+  }
+}
+
+export async function removeOfflinePinnedFile(fileId: number): Promise<void> {
+  try {
+    const db = await openDB();
+    await new Promise<void>((resolve) => {
+      const tx = db.transaction(OFFLINE_PIN_STORE, "readwrite");
+      const req = tx.objectStore(OFFLINE_PIN_STORE).delete(String(fileId));
+      req.onsuccess = () => resolve();
+      req.onerror = () => resolve();
+    });
+  } catch {
+    // ignore
+  }
+}
+
+export async function listOfflinePinnedFileIds(): Promise<Set<number>> {
+  const ids = new Set<number>();
+  try {
+    const db = await openDB();
+    await new Promise<void>((resolve) => {
+      const tx = db.transaction(OFFLINE_PIN_STORE, "readonly");
+      const req = tx.objectStore(OFFLINE_PIN_STORE).getAllKeys();
+      req.onsuccess = () => {
+        for (const k of req.result || []) {
+          const n = Number(k);
+          if (Number.isFinite(n)) ids.add(n);
+        }
+        resolve();
+      };
+      req.onerror = () => resolve();
+    });
+  } catch {
+    // ignore
+  }
+  return ids;
 }

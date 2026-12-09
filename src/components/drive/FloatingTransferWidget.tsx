@@ -1,24 +1,42 @@
-import React, { useState, useRef } from "react";
+import { useState, useRef } from "react";
 import { createPortal } from "react-dom";
 import type { UploadProgress, DownloadProgress } from "../../types";
 import { ProgressBar } from "../ui/ProgressBar";
 import { formatBytes } from "../../lib/manifest";
+import { aggregateBatchUploadProgress } from "../../lib/uploadHelpers";
 
 interface FloatingTransferWidgetProps {
   uploads: UploadProgress[];
   downloadProgress: DownloadProgress | null;
   onCancelUpload?: (fileId: string) => void;
+  onPauseUpload?: (fileId: string) => void;
+  onResumeUpload?: (fileId: string) => void;
+  onRetryUpload?: (fileId: string) => void;
+  onDismissUpload?: (fileId: string) => void;
   onCancelDownload?: () => void;
+}
+
+function formatEta(seconds?: number): string {
+  if (!seconds || !Number.isFinite(seconds) || seconds <= 0) return "";
+  if (seconds < 60) return `${Math.ceil(seconds)}s left`;
+  const mins = Math.floor(seconds / 60);
+  const secs = Math.floor(seconds % 60);
+  return `${mins}m ${secs}s left`;
 }
 
 export function FloatingTransferWidget({
   uploads,
   downloadProgress,
   onCancelUpload,
+  onPauseUpload,
+  onResumeUpload,
+  onRetryUpload,
+  onDismissUpload,
   onCancelDownload,
 }: FloatingTransferWidgetProps) {
   const activeUploads = uploads.filter((u) => u.status !== "done");
   const hasTransfers = activeUploads.length > 0 || downloadProgress !== null;
+  const batchSummary = aggregateBatchUploadProgress(uploads);
 
   const [dragOffset, setDragOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
   const [isExpanded, setIsExpanded] = useState(false);
@@ -71,9 +89,7 @@ export function FloatingTransferWidget({
     return null;
   }
 
-  const totalSpeed =
-    activeUploads.reduce((acc, u) => acc + (u.speedBps || 0), 0) +
-    (downloadProgress?.speedBps || 0);
+  const totalSpeed = batchSummary.totalSpeed + (downloadProgress?.speedBps || 0);
 
   const transferCount = activeUploads.length + (downloadProgress ? 1 : 0);
 
@@ -167,51 +183,97 @@ export function FloatingTransferWidget({
             </div>
           </div>
 
+          {activeUploads.length > 1 && (
+            <div className="px-2.5 py-2 rounded-xl bg-[var(--bansify-surface-container)] border border-[var(--bansify-outline-variant)]/20 space-y-1">
+              <div className="flex justify-between text-[10px] font-semibold">
+                <span>Batch: {batchSummary.activeCount} files</span>
+                <span className="font-mono">{batchSummary.percent}%</span>
+              </div>
+              <ProgressBar value={batchSummary.percent} color="accent" />
+            </div>
+          )}
+
           {/* Active Uploads */}
-          {activeUploads.map((u) => (
-            <div
-              key={u.fileId}
-              className="p-3 rounded-2xl bg-[var(--bansify-surface-container-low)]/70 dark:bg-[var(--bansify-surface-container)]/70 border border-[var(--bansify-outline-variant)]/20 space-y-2"
-            >
-              <div className="flex items-center justify-between text-xs">
-                <span className="font-bold text-[var(--bansify-on-surface)] truncate mr-2">
-                  ⬆️ {u.fileName}
-                </span>
-                <div className="flex items-center gap-2 shrink-0">
-                  <span className="text-[11px] font-mono font-bold text-[var(--bansify-primary)]">
-                    {u.status === "uploading"
-                      ? `${Math.round((u.uploadedBytes / (u.totalBytes || 1)) * 100)}%`
-                      : u.status === "finalizing"
+          {activeUploads.map((u) => {
+            const pct = u.totalBytes > 0 ? Math.round((u.uploadedBytes / u.totalBytes) * 100) : u.status === "uploading" ? 100 : 0;
+            const statusText =
+              u.status === "rate_limited"
+                ? `Flood wait (${u.rateLimitSeconds ?? 0}s)`
+                : u.status === "paused"
+                  ? `Paused (${pct}%)`
+                  : u.status === "uploading"
+                    ? `${pct}%`
+                    : u.status === "finalizing"
                       ? "Finalizing..."
                       : u.status === "error"
-                      ? "Error"
-                      : "Preparing..."}
+                        ? "Failed"
+                        : "Preparing...";
+            return (
+              <div
+                key={u.fileId}
+                className="p-3 rounded-2xl bg-[var(--bansify-surface-container-low)]/70 dark:bg-[var(--bansify-surface-container)]/70 border border-[var(--bansify-outline-variant)]/20 space-y-2"
+              >
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-bold text-[var(--bansify-on-surface)] truncate mr-2">
+                    {u.fileName}
                   </span>
-                  {(u.status === "uploading" || u.status === "preparing") && onCancelUpload && (
-                    <button
-                      onClick={() => onCancelUpload(u.fileId)}
-                      className="p-1 text-[var(--bansify-on-surface-variant)] hover:text-[var(--bansify-error)] hover:bg-[var(--bansify-surface-container-highest)] rounded-full transition-all cursor-pointer"
-                      title="Cancel Upload"
-                    >
-                      <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-                      </svg>
-                    </button>
-                  )}
+                  <div className="flex items-center gap-1 shrink-0">
+                    <span className={`text-[11px] font-mono font-bold ${u.status === "error" ? "text-[var(--bansify-error)]" : "text-[var(--bansify-primary)]"}`}>
+                      {statusText}
+                    </span>
+                    {u.status === "uploading" && onPauseUpload && (
+                      <button type="button" onClick={() => onPauseUpload(u.fileId)} className="px-1.5 py-0.5 text-[10px] rounded-md bg-[var(--bansify-surface-container-high)] cursor-pointer" title="Pause">
+                        Pause
+                      </button>
+                    )}
+                    {u.status === "paused" && onResumeUpload && (
+                      <button type="button" onClick={() => onResumeUpload(u.fileId)} className="px-1.5 py-0.5 text-[10px] rounded-md bg-[var(--bansify-primary-container)] text-[var(--bansify-on-primary-container)] cursor-pointer" title="Resume">
+                        Resume
+                      </button>
+                    )}
+                    {u.status === "error" && onRetryUpload && (
+                      <button type="button" onClick={() => onRetryUpload(u.fileId)} className="px-1.5 py-0.5 text-[10px] rounded-md bg-[var(--bansify-primary-container)] text-[var(--bansify-on-primary-container)] cursor-pointer" title="Retry">
+                        Retry
+                      </button>
+                    )}
+                    {u.status === "error" && onDismissUpload && (
+                      <button type="button" onClick={() => onDismissUpload(u.fileId)} className="px-1.5 py-0.5 text-[10px] rounded-md text-[var(--bansify-on-surface-variant)] cursor-pointer" title="Dismiss">
+                        ✕
+                      </button>
+                    )}
+                    {(u.status === "uploading" || u.status === "preparing" || u.status === "paused" || u.status === "rate_limited") && onCancelUpload && (
+                      <button
+                        type="button"
+                        onClick={() => onCancelUpload(u.fileId)}
+                        className="p-1 text-[var(--bansify-on-surface-variant)] hover:text-[var(--bansify-error)] hover:bg-[var(--bansify-surface-container-highest)] rounded-full transition-all cursor-pointer"
+                        title="Cancel Upload"
+                      >
+                        <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                        </svg>
+                      </button>
+                    )}
+                  </div>
                 </div>
+                <ProgressBar
+                  value={u.totalBytes > 0 ? (u.uploadedBytes / u.totalBytes) * 100 : 0}
+                  color={u.status === "error" ? "brand" : "accent"}
+                />
+                {u.status === "error" && u.error ? (
+                  <p className="text-[10px] text-[var(--bansify-error)] truncate">{u.error}</p>
+                ) : (
+                  <div className="flex justify-between text-[10px] text-[var(--bansify-on-surface-variant)] font-mono font-semibold uppercase">
+                    <span>
+                      {formatBytes(u.uploadedBytes)} / {formatBytes(u.totalBytes)}
+                    </span>
+                    <span>
+                      {u.speedBps ? `${formatBytes(u.speedBps)}/s` : ""} {formatEta(u.etaSeconds)}
+                    </span>
+                  </div>
+                )}
               </div>
-              <ProgressBar
-                value={u.totalBytes > 0 ? (u.uploadedBytes / u.totalBytes) * 100 : 0}
-                color={u.status === "error" ? "brand" : "accent"}
-              />
-              <div className="flex justify-between text-[10px] text-[var(--bansify-on-surface-variant)] font-mono font-semibold uppercase">
-                <span>
-                  {formatBytes(u.uploadedBytes)} / {formatBytes(u.totalBytes)}
-                </span>
-                {u.speedBps ? <span>{formatBytes(u.speedBps)}/s</span> : null}
-              </div>
-            </div>
-          ))}
+            );
+          })}
 
           {/* Active Download */}
           {downloadProgress && (

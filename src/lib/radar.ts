@@ -14,10 +14,12 @@ import {
   stampDriveSignature,
   ensureDriveForumEnabled,
   createDriveGroup,
+  getExcludedChatIdSet,
+  addExcludedChatId,
 } from "./radarSetup";
 import { extractTelegramErrorText, isDriveGroupMissingError } from "./driveErrors";
 
-export { ensureDriveForumEnabled, createDriveGroup };
+export { ensureDriveForumEnabled, createDriveGroup, addExcludedChatId };
 
 export type DriveGroupHealthResult =
   | { status: "valid"; config: DriveConfig }
@@ -42,14 +44,6 @@ export function clearCachedDriveConfig(userId?: string): void {
   }
 }
 
-/** Explicit Blacklist numeric IDs provided in user screenshots */
-const EXCLUDED_CHAT_IDS = new Set([
-  "378392372",
-  "-100378392372",
-  "3886546063",
-  "-1003886546063",
-]);
-
 export async function checkDriveGroupHealth(
   client: TelegramClient,
   config: DriveConfig
@@ -60,7 +54,7 @@ export async function checkDriveGroupHealth(
   const bareIdStr = String(getBareChannelId(config.chatId));
   const markedIdStr = getMarkedChannelId(config.chatId);
 
-  if (EXCLUDED_CHAT_IDS.has(bareIdStr) || EXCLUDED_CHAT_IDS.has(markedIdStr)) {
+  if (getExcludedChatIdSet().has(bareIdStr) || getExcludedChatIdSet().has(markedIdStr)) {
     console.warn(`[radar] Explicitly blacklisted chat ID ${config.chatId}. Invalidating cache.`);
     return { status: "missing", reason: "BLACKLISTED_CHAT_ID" };
   }
@@ -201,8 +195,8 @@ export async function scanForDriveGroup(
         const bareIdStr = String(getBareChannelId(parsed.chatId));
         const markedIdStr = getMarkedChannelId(parsed.chatId);
         const isExcluded =
-          EXCLUDED_CHAT_IDS.has(bareIdStr) ||
-          EXCLUDED_CHAT_IDS.has(markedIdStr) ||
+          getExcludedChatIdSet().has(bareIdStr) ||
+          getExcludedChatIdSet().has(markedIdStr) ||
           bareIdStr === excludedBare ||
           markedIdStr === excludedMarked;
         if (isExcluded) {
@@ -254,8 +248,8 @@ export async function scanForDriveGroup(
     const bareIdStr = String(getBareChannelId(chat.id));
     const markedIdStr = getMarkedChannelId(chat.id);
     if (
-      EXCLUDED_CHAT_IDS.has(bareIdStr) ||
-      EXCLUDED_CHAT_IDS.has(markedIdStr) ||
+      getExcludedChatIdSet().has(bareIdStr) ||
+      getExcludedChatIdSet().has(markedIdStr) ||
       bareIdStr === excludedBare ||
       markedIdStr === excludedMarked
     ) {

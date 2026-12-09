@@ -32,6 +32,14 @@ export function parseManifest(text: string): ChunkManifest | null {
       const chunkSize = typeof rawChunkSize === "string" && /^\d+$/.test(rawChunkSize)
         ? Number(rawChunkSize)
         : rawChunkSize;
+      const isValidChunksArray =
+        Array.isArray(chunks) &&
+        (chunks.length > 0 || fileSize === 0) &&
+        chunks.every(
+          (id: unknown) =>
+            (typeof id === "number" || (typeof id === "string" && /^\d+$/.test(id))) &&
+            Number(id) > 0
+        );
       if (
         data &&
         data.type === "segmented_file" &&
@@ -43,23 +51,30 @@ export function parseManifest(text: string): ChunkManifest | null {
         Number.isSafeInteger(fileSize) &&
         fileSize >= 0 &&
         fileSize <= 1024 * 1024 * 1024 * 500 && // 500 GB max
-        Array.isArray(chunks) &&
-        chunks.length > 0 &&
-        chunks.every(
-          (id: unknown) =>
-            (typeof id === "number" || (typeof id === "string" && /^\d+$/.test(id))) &&
-            Number(id) > 0
-        )
+        isValidChunksArray
       ) {
         const orderedChunks = chunks.map((id: unknown) => Number(id));
+        const chunkSizes = Array.isArray(data.chunkSizes)
+          ? data.chunkSizes.map((s: unknown) => Number(s)).filter((n: number) => Number.isFinite(n) && n >= 0)
+          : undefined;
+        const tags = Array.isArray(data.tags)
+          ? data.tags.filter((t: unknown): t is string => typeof t === "string" && t.trim().length > 0).slice(0, 20)
+          : undefined;
 
         const manifest: ChunkManifest = {
           type: "segmented_file",
           fileName,
           fileSize,
           chunks: orderedChunks,
-          ...(typeof chunkSize === "number" && chunkSize > 0
-            ? { chunkSize }
+          ...(typeof chunkSize === "number" && chunkSize > 0 ? { chunkSize } : {}),
+          ...(chunkSizes && chunkSizes.length === orderedChunks.length ? { chunkSizes } : {}),
+          ...(typeof data.sha256 === "string" && /^[a-f0-9]{64}$/i.test(data.sha256) ? { sha256: data.sha256 } : {}),
+          ...(typeof data.subPath === "string" && data.subPath.trim() ? { subPath: data.subPath.trim() } : {}),
+          ...(tags && tags.length > 0 ? { tags } : {}),
+          ...(typeof data.deletedAt === "number" && data.deletedAt > 0 ? { deletedAt: data.deletedAt } : {}),
+          ...(typeof data.originalTopicId === "number" && data.originalTopicId > 0 ? { originalTopicId: data.originalTopicId } : {}),
+          ...(data.encrypted && typeof data.encrypted === "object" && data.encrypted.alg === "AES-GCM" && typeof data.encrypted.iv === "string" && typeof data.encrypted.salt === "string"
+            ? { encrypted: { alg: "AES-GCM" as const, iv: data.encrypted.iv, salt: data.encrypted.salt } }
             : {}),
           ...(typeof thumb === "number" || (typeof thumb === "string" && /^\d+$/.test(thumb))
             ? { thumb: Number(thumb) }
@@ -95,7 +110,8 @@ export function buildManifest(
   fileSize: number,
   chunkMsgIds: number[],
   thumbMsgId?: number,
-  chunkSize?: number
+  chunkSize?: number,
+  extra?: Partial<Omit<ChunkManifest, "type" | "fileName" | "fileSize" | "chunks" | "thumb" | "chunkSize">>
 ): string {
   const manifest: ChunkManifest = {
     type: "segmented_file",
@@ -104,6 +120,13 @@ export function buildManifest(
     chunks: chunkMsgIds,
     ...(chunkSize !== undefined ? { chunkSize } : {}),
     ...(thumbMsgId !== undefined ? { thumb: thumbMsgId } : {}),
+    ...(extra?.chunkSizes ? { chunkSizes: extra.chunkSizes } : {}),
+    ...(extra?.sha256 ? { sha256: extra.sha256 } : {}),
+    ...(extra?.subPath ? { subPath: extra.subPath } : {}),
+    ...(extra?.tags && extra.tags.length > 0 ? { tags: extra.tags } : {}),
+    ...(extra?.deletedAt ? { deletedAt: extra.deletedAt } : {}),
+    ...(extra?.originalTopicId ? { originalTopicId: extra.originalTopicId } : {}),
+    ...(extra?.encrypted ? { encrypted: extra.encrypted } : {}),
   };
   return JSON.stringify(manifest);
 }

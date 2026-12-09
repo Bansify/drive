@@ -1,12 +1,15 @@
 import React, { useState } from "react";
-import { Phone, Lock, Eye, EyeOff, ShieldCheck, ArrowRight, Shield, LogIn } from "lucide-react";
+import { Phone, Lock, Eye, EyeOff, ShieldCheck, ArrowRight, Shield, LogIn, QrCode } from "lucide-react";
 import type { AuthState, GothwadSsoUser } from "../../types";
 import { buildSsoSignInUrl } from "../../lib/bansifySso";
 import { ACCOUNTS_WEB_ORIGIN } from "../../config/brand";
+import { generateQrDataUrl } from "../../lib/qrCode";
 
 interface AuthWizardProps {
   state: AuthState;
   onPhoneSubmit: (phone: string) => void;
+  onStartQrAuth?: () => void;
+  onCancelQrAuth?: () => void;
   onOtpSubmit: (code: string) => void;
   onPasswordSubmit: (password: string) => void;
   ssoUser?: GothwadSsoUser | null;
@@ -16,6 +19,8 @@ interface AuthWizardProps {
 export function AuthWizard({
   state,
   onPhoneSubmit,
+  onStartQrAuth,
+  onCancelQrAuth,
   onOtpSubmit,
   onPasswordSubmit,
   ssoUser,
@@ -68,7 +73,9 @@ export function AuthWizard({
   };
 
   const errorMessage = state.error || localError;
-  const isPhoneStep = state.step !== "otp" && state.step !== "password";
+  const isQrStep = state.step === "qr";
+  const isPhoneStep = state.step !== "otp" && state.step !== "password" && !isQrStep;
+  const qrDataUrl = isQrStep && state.qrLoginUrl ? generateQrDataUrl(state.qrLoginUrl) : null;
 
   const buttonDisabled = isPhoneStep
     ? state.loading || !phone.trim() || phone.replace(/[\s()-]/g, "").length <= 3
@@ -232,6 +239,26 @@ export function AuthWizard({
               </p>
             </form>
           )}
+
+          {isQrStep && (
+            <div className="flex flex-col items-center gap-3 text-center">
+              {qrDataUrl ? (
+                <img src={qrDataUrl} alt="Telegram QR Login" className="w-48 h-48 rounded-2xl bg-white p-2 border border-[var(--bansify-outline-variant)]/40" />
+              ) : (
+                <div className="w-48 h-48 rounded-2xl bg-[var(--bansify-surface-container-low)] flex items-center justify-center text-xs text-[var(--bansify-on-surface-variant)]">
+                  Generating QR code...
+                </div>
+              )}
+              <p className="text-xs text-[var(--bansify-on-surface-variant)] leading-relaxed">
+                Open Telegram on your phone &rarr; <strong>Settings &rarr; Devices &rarr; Link Desktop Device</strong> and scan.
+              </p>
+              {onCancelQrAuth && (
+                <button type="button" onClick={onCancelQrAuth} className="text-xs font-semibold text-[var(--bansify-primary)] hover:underline cursor-pointer">
+                  Use phone number instead
+                </button>
+              )}
+            </div>
+          )}
         </div>
 
         {errorMessage && (
@@ -240,30 +267,43 @@ export function AuthWizard({
           </div>
         )}
 
-        <button
-          type="submit"
-          form="authForm"
-          disabled={buttonDisabled}
-          className="w-full bg-[var(--bansify-primary)] hover:bg-[var(--bansify-primary-container)] text-white text-sm font-bold py-3.5 rounded-xl transition-all disabled:opacity-50 active:scale-[0.98] shadow-md shadow-[var(--bansify-primary)]/25 mt-4 cursor-pointer flex items-center justify-center gap-2"
-        >
-          {state.loading ? (
-            <>
-              <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-              <span>
-                {state.step === "otp"
-                  ? "Verifying Code..."
-                  : state.step === "password"
-                    ? "Unlocking Drive..."
-                    : "Sending Code..."}
-              </span>
-            </>
-          ) : (
-            <>
-              <span>{ssoUser ? "Activate Cloud Vault" : "Next"}</span>
-              <ArrowRight size={16} />
-            </>
-          )}
-        </button>
+        {!isQrStep && (
+          <button
+            type="submit"
+            form="authForm"
+            disabled={buttonDisabled}
+            className="w-full bg-[var(--bansify-primary)] hover:bg-[var(--bansify-primary-container)] text-white text-sm font-bold py-3.5 rounded-xl transition-all disabled:opacity-50 active:scale-[0.98] shadow-md shadow-[var(--bansify-primary)]/25 mt-4 cursor-pointer flex items-center justify-center gap-2"
+          >
+            {state.loading ? (
+              <>
+                <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                <span>
+                  {state.step === "otp"
+                    ? "Verifying Code..."
+                    : state.step === "password"
+                      ? "Unlocking Drive..."
+                      : "Sending Code..."}
+                </span>
+              </>
+            ) : (
+              <>
+                <span>{ssoUser ? "Activate Cloud Vault" : "Next"}</span>
+                <ArrowRight size={16} />
+              </>
+            )}
+          </button>
+        )}
+
+        {isPhoneStep && onStartQrAuth && (
+          <button
+            type="button"
+            onClick={onStartQrAuth}
+            className="mt-2.5 w-full py-2.5 rounded-xl border border-[var(--bansify-outline-variant)] bg-[var(--bansify-surface-container)] hover:bg-[var(--bansify-surface-container-high)] text-xs font-semibold text-[var(--bansify-on-surface)] flex items-center justify-center gap-2 cursor-pointer transition-all"
+          >
+            <QrCode size={15} />
+            <span>Sign in with Telegram QR Code</span>
+          </button>
+        )}
 
         <div className="mt-5 flex items-center justify-center gap-2 text-[11px] text-[var(--bansify-on-surface-variant)] select-none">
           <Shield size={14} className="text-emerald-500 dark:text-emerald-400 shrink-0" />
