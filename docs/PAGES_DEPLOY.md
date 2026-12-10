@@ -42,6 +42,6 @@ This exact sequence was run locally on 2026-12-07 and passes.
 ## Notes
 
 - The worker is NOT part of this Pages build; it ships via Workers Builds (`worker/wrangler.toml`).
-- `?embed=1` behaviour is independent of hosting.
+- `?embed=1` no longer hides headers or sidebars regardless of hosting.
 - SPA fallback and cache headers live in `public/_redirects` and `public/_headers` —
   do not point Pages at `.` or `public` as output, or routing and header rules silently break.

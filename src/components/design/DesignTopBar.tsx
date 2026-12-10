@@ -54,7 +54,7 @@ export function DesignTopBar(props: DesignTopBarProps) {
   }, []);
 
   return (
-    <header className="relative z-10 bd-canvas overflow-hidden" data-browser-chrome>
+    <header className="relative z-10 bd-canvas overflow-hidden">
       <ScallopWatermark />
       <div className="relative px-4 sm:px-6 lg:px-8 pt-4 pb-3 flex flex-col gap-4">
         {/* Search pill */}

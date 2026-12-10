@@ -78,7 +78,7 @@ export function PreAuthScreen(props: PreAuthScreenProps) {
   return (
     <div className="min-h-screen flex flex-col bd-canvas bd-on-variant">
       {ssoUser && (
-        <div data-browser-chrome>
+        <div>
           <Header
             driveTitle="Bansify Drive" searchQuery="" onSearchChange={() => {}}
             onLogout={onLogout} userProfile={userProfile} accounts={accounts}

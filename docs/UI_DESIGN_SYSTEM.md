@@ -56,7 +56,7 @@ migration makes the design system the single styling authority for every surface
 - **Every sidebar nav row is backed by a real action.** My Drive, Recent, Starred, and Shared links all open live views.
 - **Chips filter** `docs` = `document` category; `media` = image|video|audio; `starred` = favourited chunk sets (same source as file cards); `folders` = hide files list. Chips reset on folder change.
 - **Recent list cap is 12** by design (matches the design screens).
-- **Embed mode (`?embed=1`)** is unchanged: `data-browser-chrome` elements are hidden by the Browser; the in-app top chrome stays (it is in-app furniture, not browser chrome).
+- **Embed chrome hiding removed:** Drive always renders its full header, search bar, and sidebar even when opened inside an iframe or with `?embed=1`.
 - **Theme**: `.dark` class on `<html>` via `useTheme` — the tokens ship both themes.
 
 ## 7. Known debt / future work

@@ -165,7 +165,6 @@ export function DriveShell(props: DriveShellProps) {
       {/* Desktop sidebar */}
       <aside
         aria-label="Drive navigation"
-        data-browser-chrome
         className="hidden lg:flex w-80 shrink-0 h-full flex-col justify-between gap-6 p-6 relative overflow-hidden bd-surface-low border-r bd-outline"
       >
         {drawerContent}
