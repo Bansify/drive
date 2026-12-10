@@ -1,55 +1,8 @@
-# Embed mode (`?embed=1`)
+# Embed mode (`?embed=1`) — Removed
 
-**Do not remove this.** It exists for one consumer, and removing it silently breaks it.
+Embed-mode header and sidebar hiding has been removed in Bansify Drive (matching Bansify Mail).
 
-## What it is
-
-Bansify Browser can open this app inside its own chrome-less container:
-
-```
-https://drive.bansify.com/?embed=1
-```
-
-In that container the browser draws the top bar (back, app name, refresh, overflow) and shows
-the page full screen with no address bar. The goal is that the user cannot tell they are
-looking at a website.
-
-## Why the app has to cooperate
-
-The browser hides **its** chrome; it cannot hide ours. If this app keeps its own header, the
-user sees two stacked headers — the browser's and ours — and the illusion collapses instantly.
-
-So when `embed=1` is present:
-
-- our own header is hidden
-- the desktop sidebar is hidden
-- the search bar row is hidden (the browser has its own)
-- only `env(safe-area-inset-top)` padding remains, so content clears the status bar
-
-## How it works
-
-| Piece | File | What it does |
-|---|---|---|
-| Detection | `src/lib/embedMode.ts` | reads the `embed` query param, sets `data-embed="true"` on `<html>` |
-| Entry | `src/main.tsx` | calls `applyEmbedMode()` before the first render, so the header never flashes |
-| CSS | `src/index.css` | `[data-embed='true'] [data-browser-chrome] { display: none }` |
-| Markers | `src/components/design/DriveShell.tsx`, `src/components/design/DesignTopBar.tsx`, `src/components/auth/PreAuthScreen.tsx` | `data-browser-chrome` on the desktop sidebar, the search/context top bar and the pre-auth identity header |
-
-## Rules for future changes
-
-1. **Never delete `src/lib/embedMode.ts` or the CSS block in `index.css`.** They look unused
-   because nothing in this repository calls them with `embed=1`; the browser does.
-2. **Any new top-level chrome must carry `data-browser-chrome`** — a new toolbar, banner or
-   footer. Otherwise it will show up inside the browser container and break the layout.
-3. **Do not gate embed mode behind a build flag or an env var.** It must work on the deployed
-   site for every user of the browser.
-4. Normal browsing is unaffected: without the parameter, `data-embed` is never set and nothing
-   is hidden.
-
-## Testing
-
-```
-npm run dev
-# open http://localhost:5173/?embed=1  -> no header, no sidebar, no search row
-# open http://localhost:5173/          -> full app, unchanged
-```
+- `src/lib/embedMode.ts` is kept only as a harmless stub (`isEmbedMode()` returns `false`; `applyEmbedMode()` clears any `data-embed` attribute on `<html>`).
+- `src/index.css` contains no `[data-embed='true']` hiding rules.
+- `DriveShell.tsx`, `DesignTopBar.tsx`, and `PreAuthScreen.tsx` no longer attach `data-browser-chrome`.
+- `public/_headers` sets `frame-ancestors 'self' https://*.bansify.com` so Bansify ecosystem side panes and embedded containers always display Drive's full header, search bar, and navigation.

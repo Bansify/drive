@@ -307,9 +307,15 @@ describe("Bansify Drive 100-Improvements Verification Suite", async () => {
 
   test("5. Hardened CSP headers, Web Share Target manifest, CI workflow & zero external QR requests", () => {
     const headers = fs.readFileSync(path.join(ROOT_DIR, "public/_headers"), "utf8");
-    assert.ok(headers.includes("X-Frame-Options: DENY"));
+    assert.ok(headers.includes("frame-ancestors 'self' https://*.bansify.com"));
+    assert.equal(headers.includes("X-Frame-Options: DENY"), false);
     assert.ok(headers.includes("Content-Security-Policy:"));
     assert.equal(headers.includes("'unsafe-eval'"), false);
+
+    const css = fs.readFileSync(path.join(ROOT_DIR, "src/index.css"), "utf8");
+    assert.equal(css.includes("[data-embed='true']"), false);
+    const embedMod = fs.readFileSync(path.join(ROOT_DIR, "src/lib/embedMode.ts"), "utf8");
+    assert.equal(embedMod.includes("dataset.embed = 'true'"), false);
 
     const manifest = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, "public/manifest.json"), "utf8"));
     assert.ok(manifest.share_target);
