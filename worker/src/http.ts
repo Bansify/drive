@@ -1,6 +1,6 @@
 /**
  * =============================================================================
- * GOTHWAD DRIVE WORKER — HTTP HELPERS, CORS, CSRF & SET-COOKIE FORWARDING
+ * GOTHWAD DRIVE WORKER - HTTP HELPERS, CORS, CSRF & SET-COOKIE FORWARDING
  * =============================================================================
  */
 

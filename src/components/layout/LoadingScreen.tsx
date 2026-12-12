@@ -6,7 +6,7 @@ interface LoadingScreenProps {
 }
 
 /**
- * Boot splash — the design system's loading state (apps/drive screens):
+ * Boot splash - the design system's loading state (apps/drive screens):
  * scalloped cloud badge, headline typography, tonal canvas with watermark.
  */
 export function LoadingScreen({ message = "Bansify Drive", subtext }: LoadingScreenProps) {

@@ -4,7 +4,7 @@ declare const Bun: any;
  * Legacy bundled credentials (Telegram Web K).
  * Telegram rejects these well-known/leaked credentials with
  * `400 API_ID_INVALID` (or `API_ID_PUBLISHED_FLOOD`), so they are NEVER used
- * to connect anymore — they are only kept so stale stored values can be
+ * to connect anymore - they are only kept so stale stored values can be
  * detected and ignored. Always use your own api_id/api_hash from
  * https://my.telegram.org/apps.
  */
@@ -165,7 +165,7 @@ export const DEFAULT_DRIVE_TITLE = "Bansify Drive";
 export const CHUNK_SIZE = 50 * 1024 * 1024;
 
 /**
- * Concurrent upload workers — stay conservative to avoid FloodWait.
+ * Concurrent upload workers - stay conservative to avoid FloodWait.
  */
 export const UPLOAD_WORKERS = 8;
 

@@ -74,8 +74,8 @@ export function SettingsModal({
     ? [userProfile.firstName, userProfile.lastName].filter(Boolean).join(" ")
     : "Telegram User";
 
-  const usernameText = userProfile?.username ? `@${userProfile.username}` : "—";
-  const telegramIdText = userProfile?.id ? userProfile.id.toString() : "—";
+  const usernameText = userProfile?.username ? `@${userProfile.username}` : "-";
+  const telegramIdText = userProfile?.id ? userProfile.id.toString() : "-";
   const phoneText = userProfile?.phone || "Hidden / Private";
   const accountTypeText = userProfile?.isPremium ? "Premium User" : "Standard User";
 
@@ -100,7 +100,7 @@ export function SettingsModal({
               <h3 className="text-sm font-semibold text-[var(--bansify-on-surface)]">Settings</h3>
             </div>
 
-            {/* Navigation Options — M3 Nav Rail */}
+            {/* Navigation Options - M3 Nav Rail */}
             <div className="flex md:flex-col gap-1.5 md:space-y-1">
               <button
                 onClick={() => setActiveTab("profile")}
@@ -381,7 +381,7 @@ export function SettingsModal({
                   </button>
                 )}
 
-                {/* File Sharing Toggle — M3 switch: 52x32dp */}
+                {/* File Sharing Toggle - M3 switch: 52x32dp */}
                 {onToggleFileSharing && (
                   <div className="flex items-center justify-between p-3.5 rounded-2xl bg-[var(--bansify-surface-container)] border border-[var(--bansify-outline-variant)]/20">
                     <div>

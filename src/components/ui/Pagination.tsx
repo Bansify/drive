@@ -60,7 +60,7 @@ export function Pagination({
         <span>
           {isAll
             ? `Showing all ${totalItems} ${totalItems === 1 ? "item" : "items"}`
-            : `Showing ${startItem}–${endItem} of ${totalItems} items`}
+            : `Showing ${startItem}-${endItem} of ${totalItems} items`}
         </span>
 
         <div className="h-3.5 w-px bg-[var(--bansify-outline-variant)]/40 dark:bg-[var(--bansify-outline-variant)]/15" />

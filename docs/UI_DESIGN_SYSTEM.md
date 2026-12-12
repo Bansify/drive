@@ -1,4 +1,4 @@
-# Drive UI — Bansify Design System Implementation
+# Drive UI - Bansify Design System Implementation
 
 > Added 2026-12-07. Bansify Drive adopted the Bansify design system end to end.
 > Canonical design source: `Bansify/design` (static HTML gallery + `design-system/bansify-design-system.md` + `design-system/tokens.css`).
@@ -10,16 +10,16 @@
 ## 1. Why this exists
 
 The Drive UI historically mixed four ad-hoc styling worlds (Telegram `--tg-*`, undefined `md-*` Material classes, an unregistered `brand-*/surface-*`
-scale, and hardcoded `#0494f4`). Three of those were **dead CSS** — they were emitted but never generated, so surfaces rendered unstyled. This
+scale, and hardcoded `#0494f4`). Three of those were **dead CSS** - they were emitted but never generated, so surfaces rendered unstyled. This
 migration makes the design system the single styling authority for every surface in the app.
 
 ## 2. Design-system files in this repo
 
 | File | Role |
 | --- | --- |
-| `src/styles/bansify-tokens.css` | Design tokens, copied verbatim from `Bansify/design` — `:root` (light) and `.dark` / `[data-theme="dark"]`. Never hand-tweak values here; update the design repo first, then re-copy. |
+| `src/styles/bansify-tokens.css` | Design tokens, copied verbatim from `Bansify/design` - `:root` (light) and `.dark` / `[data-theme="dark"]`. Never hand-tweak values here; update the design repo first, then re-copy. |
 | `src/styles/bansify-design.css` | `.bd-*` semantic classes built on the tokens: surfaces (`bd-canvas`, `bd-surface(-low/high/highest)`), text (`bd-on-variant`), focus (`bd-focus`), chips/pills (`bd-chip(-active)`, `bd-pill(-cyan/primary/ghost)`), list rows (`bd-row`), grouped lists, search (`bd-search`), progress (`bd-progress(-fill)`), scallop watermark, Material Symbols sizing (`.material-symbols-outlined`, `.icon-sm/md/lg`). Also defines `--bansify-elevation-1..3`. |
-| `src/styles/animations.css` | Keyframes, including the entrances the app already used but never defined (`animate-scale-in`, `animate-spring-in`, `animate-preview-enter/exit`, …) — previously dead classes, now real, all with `prefers-reduced-motion` handling. |
+| `src/styles/animations.css` | Keyframes, including the entrances the app already used but never defined (`animate-scale-in`, `animate-spring-in`, `animate-preview-enter/exit`, …) - previously dead classes, now real, all with `prefers-reduced-motion` handling. |
 | `src/styles/index.css` (entry `src/index.css`) | Imports Tailwind v4 + the three stylesheets above. HTML `font-family` is Instrument Sans. |
 | `index.html` | Loads Space Grotesk / Instrument Sans / Source Code Pro + Material Symbols Outlined from Google Fonts; `theme-color` `#121118`. |
 
@@ -38,11 +38,11 @@ migration makes the design system the single styling authority for every surface
 
 ## 4. Deletions (do not resurrect)
 
-`src/ui/BansifyShell.tsx`, `src/ui/driveSections.ts`, `src/components/drive/{Sidebar,Breadcrumb,DashboardRootSection,TopicList,StatsWidget}.tsx`, plus the mobile sidebar drawer and the old FAB inside `Dashboard.tsx` — superseded by the design-system shell/topbar/home. `MobileSidebarDrawer` exports were removed from `DashboardOverlays.tsx`.
+`src/ui/BansifyShell.tsx`, `src/ui/driveSections.ts`, `src/components/drive/{Sidebar,Breadcrumb,DashboardRootSection,TopicList,StatsWidget}.tsx`, plus the mobile sidebar drawer and the old FAB inside `Dashboard.tsx` - superseded by the design-system shell/topbar/home. `MobileSidebarDrawer` exports were removed from `DashboardOverlays.tsx`.
 
 ## 5. Styling migration rules applied everywhere
 
-- `bg|text|border|ring-md-*` → `*-[var(--bansify-*)]` (with `/opacity` preserved) — mechanical, verified by grep.
+- `bg|text|border|ring-md-*` → `*-[var(--bansify-*)]` (with `/opacity` preserved) - mechanical, verified by grep.
 - `var(--md-*)` → `var(--bansify-*)`; `var(--md-elevation-N)` → `var(--bansify-elevation-N)`.
 - `#0494f4` → `var(--bansify-primary)`; `#0383d8` / `#0380d4` → `var(--bansify-primary-container)`.
 - `brand-*` / `surface-*` → `var(--bansify-*)` equivalents (both were dead classes).
@@ -57,11 +57,11 @@ migration makes the design system the single styling authority for every surface
 - **Chips filter** `docs` = `document` category; `media` = image|video|audio; `starred` = favourited chunk sets (same source as file cards); `folders` = hide files list. Chips reset on folder change.
 - **Recent list cap is 12** by design (matches the design screens).
 - **Embed chrome hiding removed:** Drive always renders its full header, search bar, and sidebar even when opened inside an iframe or with `?embed=1`.
-- **Theme**: `.dark` class on `<html>` via `useTheme` — the tokens ship both themes.
+- **Theme**: `.dark` class on `<html>` via `useTheme` - the tokens ship both themes.
 
 ## 7. Known debt / future work
 
-- `.tg-*` classes in `src/styles/utilities.css` and `--tg-*` tokens in `src/index.css` are still consumed by a few legacy surfaces and should be removed once nothing references them (`tg-surface` etc. still appear in built CSS — grep before deleting).
+- `.tg-*` classes in `src/styles/utilities.css` and `--tg-*` tokens in `src/index.css` are still consumed by a few legacy surfaces and should be removed once nothing references them (`tg-surface` etc. still appear in built CSS - grep before deleting).
 - `ProgressBar` / `Pagination` / `Button` / `Input` are token-based now but not yet visually re-audited on-device; pre-auth flows were restyled but not run against a live SSO session (no credentials in CI).
 - `.dark` + `[data-theme="dark"]` both activate dark tokens; the app only uses `.dark`.
 - Google Fonts + Material Symbols load from the network (same trade-off the design gallery makes). If offline resilience is required, self-host them.

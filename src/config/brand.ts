@@ -1,6 +1,6 @@
 /**
  * =============================================================================
- * GOTHWAD DRIVE — CENTRAL DOMAIN-AGNOSTIC BRAND & ENDPOINT CONFIGURATION
+ * GOTHWAD DRIVE - CENTRAL DOMAIN-AGNOSTIC BRAND & ENDPOINT CONFIGURATION
  * Change `DEFAULT_APP_DOMAIN` (or set `VITE_APP_DOMAIN`) to rebrand the entire
  * ecosystem domain across SSO, API endpoints, share links, and account menus.
  * =============================================================================

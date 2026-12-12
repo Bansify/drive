@@ -19,7 +19,7 @@
     "resolveJsonModule": true,
     "isolatedModules": true,
 
-    /* Linting — relaxed for rapid development */
+    /* Linting - relaxed for rapid development */
     "strict": true,
     "noUnusedLocals": false,
     "noUnusedParameters": false,

@@ -1,6 +1,6 @@
 /**
  * =============================================================================
- * GOTHWAD DRIVE CLOUDFLARE D1 — IDEMPOTENT RUNTIME SCHEMA INITIALIZER
+ * GOTHWAD DRIVE CLOUDFLARE D1 - IDEMPOTENT RUNTIME SCHEMA INITIALIZER
  * Note: Never execute PRAGMA statements on remote Cloudflare D1.
  * =============================================================================
  */

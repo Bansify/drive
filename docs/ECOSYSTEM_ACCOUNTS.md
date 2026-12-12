@@ -1,27 +1,27 @@
-# Deep Dive — Bansify Accounts (`github.com/Bansify/accounts`)
+# Deep Dive - Bansify Accounts (`github.com/Bansify/accounts`)
 
 > **The identity hub behind every Bansify app.** Native password sign-in, passwordless Google onboarding, multi-account subdomain SSO and an OAuth 2.0 + PKCE provider on Cloudflare Workers and D1. One account unlocks Mail, Drive, Store, Tube, AI Studio, Notes and Docs.
 > Source of truth: the repo README + `docs/`. This file is a faithful condensation for Drive contributors; production state is verified in the Cloudflare dashboard, not here.
 
 ## 1. What it is
 
-- **Two deployables, owned in one repo:** a **Pages** site (`accounts.bansify.com` — vanilla HTML/CSS/JavaScript, *no frontend framework*) and a **Cloudflare Worker** (`api.bansify.com` — the API) with a dedicated **D1** database.
+- **Two deployables, owned in one repo:** a **Pages** site (`accounts.bansify.com` - vanilla HTML/CSS/JavaScript, *no frontend framework*) and a **Cloudflare Worker** (`api.bansify.com` - the API) with a dedicated **D1** database.
 - **No paid/card-gated core service.** Provider quotas still apply (e.g. Turnstile keys required for configured interactive verification, Resend for outbound mail).
 - **Self-hostable** by design: `npm ci && npm run build && npm test && npm start`; Node **22+** with built-in SQLite for tests.
-- Registered as the ecosystem's only identity authority — no product stores its own passwords.
+- Registered as the ecosystem's only identity authority - no product stores its own passwords.
 
 ## 2. Feature surface
 
 | Area | Details |
 | --- | --- |
-| Passwords | Native password auth. Minimum **8 characters**, **no** composition rules, server safety cap 128. New usernames: 3–24 lowercase alphanumerics (no dots/dashes/underscores); historical usernames still work for sign-in/recovery. |
-| Google onboarding | Passwordless, **explicit identity linking** — one Google identity can authorize multiple separate Bansify accounts; returning users pick an existing account or "Add new"; **no implicit sign-in, no automatic email-based merge**. Each account links up to **3 Google accounts** with verified add/remove controls in Security; SQL 12/13 preserve links; removal protects the last method and signs out other devices. |
+| Passwords | Native password auth. Minimum **8 characters**, **no** composition rules, server safety cap 128. New usernames: 3-24 lowercase alphanumerics (no dots/dashes/underscores); historical usernames still work for sign-in/recovery. |
+| Google onboarding | Passwordless, **explicit identity linking** - one Google identity can authorize multiple separate Bansify accounts; returning users pick an existing account or "Add new"; **no implicit sign-in, no automatic email-based merge**. Each account links up to **3 Google accounts** with verified add/remove controls in Security; SQL 12/13 preserve links; removal protects the last method and signs out other devices. |
 | MFA | Optional authenticator TOTP + one-time recovery codes. **Passkeys** (user-verified) also supported. |
 | Multi-account | **Six HttpOnly parent-domain slots** (`gothwad_*`), `/u/0..5` per-tab routing, per-slot sign-out, sign-out-all, device revocation elsewhere. |
 | OAuth 2.0 | Authorization Code + **S256 PKCE**, **first-party clients only**; release-key/App-Links discovery; atomic native revocation; scoped Android Accounts APIs. Docs: `docs/OAUTH.md`, `docs/NATIVE_ACCOUNTS.md`. |
-| Native mobile APIs | `POST /api/mobile/auth/*` — identifier check, password sign-in, six-digit 2FA, sign-up, forgot/reset password — usable on devices with **no browser**. Six-digit `202 mfa_required` contract. |
+| Native mobile APIs | `POST /api/mobile/auth/*` - identifier check, password sign-in, six-digit 2FA, sign-up, forgot/reset password - usable on devices with **no browser**. Six-digit `202 mfa_required` contract. |
 | Cross-app silent SSO (Android) | Sibling apps (`com.bansify.accounts`) issue one-time PKCE codes over **Binder IPC** (`issue_peer_code`); redeemed at `/api/oauth/token` with zero UI. All peer slots copied; first keeps the active slot. |
-| Account management | Profile (name, birthday as one joined Day / Month / Year field — no calendar picker), avatar, security settings, **device revocation**, **data export**, **account deletion**. |
+| Account management | Profile (name, birthday as one joined Day / Month / Year field - no calendar picker), avatar, security settings, **device revocation**, **data export**, **account deletion**. |
 | Verification & safety | Turnstile (when configured), rate limits, CSRF origin checks on mutations; PBKDF2 at ≤100,000 iterations for stored passwords. |
 | Universal Account Menu | `web/widget/` hosts `account-menu.js` (Google-style sheet, offline Shadow-DOM fallback). Apps embed it; Accounts owns it. |
 
@@ -31,11 +31,11 @@
 | --- | --- |
 | Web | Cloudflare Pages project serving `web/` (build output of `npm run build`) on `accounts.bansify.com` |
 | API | Cloudflare Worker (`cloudflare-worker/`), route on zone `bansify.com`, `ACCOUNTS_API_URL=https://api.bansify.com` |
-| DB | Dedicated D1; migrations additive/idempotent. **Migration 14 required** for native/OAuth features — until applied, native/OAuth endpoints return `migration_required` (a **recovery Worker** keeps browser auth available on pre-migration-14 schema). Empty databases bootstrap directly. |
-| Secrets | Google OAuth client, Turnstile, `RESEND_API_KEY` (outbound recovery mail via `security@noreply.bansify.com` — verify the sending subdomain first) |
+| DB | Dedicated D1; migrations additive/idempotent. **Migration 14 required** for native/OAuth features - until applied, native/OAuth endpoints return `migration_required` (a **recovery Worker** keeps browser auth available on pre-migration-14 schema). Empty databases bootstrap directly. |
+| Secrets | Google OAuth client, Turnstile, `RESEND_API_KEY` (outbound recovery mail via `security@noreply.bansify.com` - verify the sending subdomain first) |
 | Cookies | `.bansify.com` parent-domain `gothwad_*`, HttpOnly, Secure; multi-header `Set-Cookie` forwarding is mandatory on proxied responses |
-| Deploy order | Pages and Worker deploy **independently** — a green Pages build does **not** prove the API shipped (`docs/WORKER_BUILD_TROUBLESHOOTING.md`) |
-| UI review | 110 scoped UI items addressed (five phases, approval before Phase 3–5); 309 automated tests; a11y scans — but **production auth/security and manual accessibility validation remain owner sign-off items** |
+| Deploy order | Pages and Worker deploy **independently** - a green Pages build does **not** prove the API shipped (`docs/WORKER_BUILD_TROUBLESHOOTING.md`) |
+| UI review | 110 scoped UI items addressed (five phases, approval before Phase 3-5); 309 automated tests; a11y scans - but **production auth/security and manual accessibility validation remain owner sign-off items** |
 
 Local workflow: `npm start` binds `0.0.0.0:3000` with an **ignored local SQLite** DB; `npm run preview:ui` (port 3002) is an explicitly simulated backend for visual review only (fake data, no cookies/DB/API); `npm run preview:local` runs the real Worker/local DB; `npm run preview:menu` (port 3010) previews the account-menu widget.
 
@@ -46,7 +46,7 @@ Local workflow: `npm start` binds `0.0.0.0:3000` with an **ignored local SQLite*
 3. **Set-Cookie rotation:** upstream may rotate cookies on any response; consumers forward each one via `getSetCookie()` and append per cookie (`gothwad_*` / `bansify_*`). Drive had exactly this bug class until 2026-12-07 (allowlist only knew `bansify_*`).
 4. **Authuser selector:** `X-Gothwad-Authuser` and `X-Bansify-Authuser` are both valid (`/^[0-5]$/`), as are `?authuser=N`, `?u=N`, and `/u/N/...` paths.
 5. **503-not-401 rule:** consumers must map network/5xx/HTML/timeout/malformed-JSON to a service error with retry UI; only true `401`/`{authenticated:false}` may drop to sign-in. All sibling apps implement this; Drive test-gates it.
-6. **OAuth clients** (Notes `gothwad-notes`, etc.): verify the token via `GET https://api.bansify.com/oauth/userinfo` and require the app's `client_id` **and** app-specific scope (e.g. `notes`); a token for another app is a 403 — never a session.
+6. **OAuth clients** (Notes `gothwad-notes`, etc.): verify the token via `GET https://api.bansify.com/oauth/userinfo` and require the app's `client_id` **and** app-specific scope (e.g. `notes`); a token for another app is a 403 - never a session.
 7. **Mail contract:** inbound mail and user lookup go through Accounts' internal API (see `docs/MAIL_INTERNAL.md` in the accounts repo).
 8. **Account deletion / export / revocation:** endpoints exist; apps should link to `accounts.bansify.com/account` rather than reimplement (Drive does this from its account panel).
 
@@ -56,7 +56,7 @@ Local workflow: `npm start` binds `0.0.0.0:3000` with an **ignored local SQLite*
 - PBKDF2 ≤ 100,000 iterations; no composition rules (usability), but strong server-side caps.
 - Atomic native revocation; sign-out removes local state without touching other devices unless the owner asked.
 - First-party OAuth only; release-key discovery ties Android App Links to the right package.
-- **Owner checklist before release** (`docs/SECURITY_OWNER_CHECKLIST.md`): auth UX, email delivery, backup recovery, physical-device security are **not** provable by tests — they require owner validation. "Google sign-in was merged in PR #26 and is owner-confirmed working" — but "source verification of the current changes is not proof of a production deployment."
+- **Owner checklist before release** (`docs/SECURITY_OWNER_CHECKLIST.md`): auth UX, email delivery, backup recovery, physical-device security are **not** provable by tests - they require owner validation. "Google sign-in was merged in PR #26 and is owner-confirmed working" - but "source verification of the current changes is not proof of a production deployment."
 - English-only repo, ≤ 500-line files, `AGENTS.md` mandatory reading for AI agents, `docs/` index is the canonical doc map.
 
 ## 6. Sibling-app quick reference

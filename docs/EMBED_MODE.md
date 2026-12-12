@@ -1,4 +1,4 @@
-# Embed mode (`?embed=1`) — Removed
+# Embed mode (`?embed=1`) - Removed
 
 Embed-mode header and sidebar hiding has been removed in Bansify Drive (matching Bansify Mail).
 

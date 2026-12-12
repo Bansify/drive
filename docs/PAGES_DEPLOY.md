@@ -1,7 +1,7 @@
 # Deploying the Drive frontend (Cloudflare Pages)
 
 The web app in this repository root is deployed by **Cloudflare Pages** on push to `main`,
-same trigger as Workers Builds (which deploys only `worker/` — see `WORKERS_BUILDS.md`).
+same trigger as Workers Builds (which deploys only `worker/` - see `WORKERS_BUILDS.md`).
 
 ## Why the root `package-lock.json` and `.nvmrc` exist
 
@@ -21,12 +21,12 @@ and without a modern Node it dies before Vite is even loaded
 |---|---|
 | Repository | `Bansify/drive` |
 | Branch | `main` |
-| Root directory | `/` (repository root) — NOT `worker` |
+| Root directory | `/` (repository root) - NOT `worker` |
 | Build command | `npm ci && npm run build` (plain `npm run build` works too, lockfile now committed) |
 | Build output directory | `dist` |
 | Node version | `22` (read from `.nvmrc`; also pinned in `package.json` `engines`) |
 | `_redirects` | `public/_redirects` ships the SPA fallback (`/s/*`, `/u/*`, `/* /index.html 200`) |
-| `_headers` | `public/_headers` — `nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `max-age=0, must-revalidate` so deploys never serve stale HTML/assets |
+| `_headers` | `public/_headers` - `nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `max-age=0, must-revalidate` so deploys never serve stale HTML/assets |
 | `robots.txt` / `sitemap.xml` | shipped at `public/robots.txt` and `public/sitemap.xml` (landing page only; `/u/*` slots are not advertised) |
 
 ## Verifying a fresh checkout builds
@@ -43,5 +43,5 @@ This exact sequence was run locally on 2026-12-07 and passes.
 
 - The worker is NOT part of this Pages build; it ships via Workers Builds (`worker/wrangler.toml`).
 - `?embed=1` no longer hides headers or sidebars regardless of hosting.
-- SPA fallback and cache headers live in `public/_redirects` and `public/_headers` —
+- SPA fallback and cache headers live in `public/_redirects` and `public/_headers` -
   do not point Pages at `.` or `public` as output, or routing and header rules silently break.

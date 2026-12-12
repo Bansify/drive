@@ -14,7 +14,7 @@
  */
 
 interface ChunkBuffer {
-  /** Backing buffer — may be larger than validBytes (pre-allocated). */
+  /** Backing buffer - may be larger than validBytes (pre-allocated). */
   data: Uint8Array;
   /** Number of contiguous bytes valid from offset 0. */
   validBytes: number;
@@ -60,7 +60,7 @@ function evictIfNeeded(requiredBytes = 0, protectedKey?: string): void {
 }
 
 // ---------------------------------------------------------------------------
-// Public API — Range-based operations
+// Public API - Range-based operations
 // ---------------------------------------------------------------------------
 
 /**
@@ -153,7 +153,7 @@ export function appendCachedData(
 }
 
 // ---------------------------------------------------------------------------
-// Public API — Full-chunk operations (backward compat)
+// Public API - Full-chunk operations (backward compat)
 // ---------------------------------------------------------------------------
 
 /**
@@ -201,7 +201,7 @@ export function evictFileCache(fileId: string): void {
 }
 
 // ---------------------------------------------------------------------------
-// Legacy aliases — kept so existing imports compile without changes
+// Legacy aliases - kept so existing imports compile without changes
 // ---------------------------------------------------------------------------
 
 export async function getCachedChunk(

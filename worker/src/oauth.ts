@@ -1,6 +1,6 @@
 /**
  * =============================================================================
- * BANSIFY DRIVE WORKER — OAUTH 2.0 BEARER TOKEN RESOLUTION (NATIVE / API)
+ * BANSIFY DRIVE WORKER - OAUTH 2.0 BEARER TOKEN RESOLUTION (NATIVE / API)
  * Validates Bearer access tokens via `${ACCOUNTS_API_URL}/api/oauth/userinfo`
  * and enforces Drive client audience + granted scope (`drive` / `drive.read`).
  * =============================================================================

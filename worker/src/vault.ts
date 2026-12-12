@@ -1,6 +1,6 @@
 /**
  * =============================================================================
- * GOTHWAD DRIVE WORKER — PER-USER ENCRYPTED MTPROTO CLOUD VAULT (`drive_vaults`)
+ * GOTHWAD DRIVE WORKER - PER-USER ENCRYPTED MTPROTO CLOUD VAULT (`drive_vaults`)
  * =============================================================================
  */
 

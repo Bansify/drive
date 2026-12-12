@@ -1,6 +1,6 @@
 /**
  * =============================================================================
- * GOTHWAD DRIVE CLOUDFLARE WORKER — CORE TYPES & D1 INTERFACES
+ * GOTHWAD DRIVE CLOUDFLARE WORKER - CORE TYPES & D1 INTERFACES
  * =============================================================================
  */
 

@@ -1,6 +1,6 @@
 /**
  * =============================================================================
- * GOTHWAD DRIVE WORKER — SILENT SSO SESSION VERIFICATION & ACCOUNTS PROXY
+ * GOTHWAD DRIVE WORKER - SILENT SSO SESSION VERIFICATION & ACCOUNTS PROXY
  * =============================================================================
  */
 

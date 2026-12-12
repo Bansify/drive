@@ -1,6 +1,6 @@
 /**
  * =============================================================================
- * GOTHWAD DRIVE — AES-256-GCM + HKDF-SHA256 VAULT ENCRYPTION & NANO-ID
+ * GOTHWAD DRIVE - AES-256-GCM + HKDF-SHA256 VAULT ENCRYPTION & NANO-ID
  * =============================================================================
  *
  * Security & Key Versioning Model:

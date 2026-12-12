@@ -1,6 +1,6 @@
 /**
  * =============================================================================
- * GOTHWAD DRIVE — SILENT SSO & ENCRYPTED D1 CLOUD VAULT CLIENT
+ * GOTHWAD DRIVE - SILENT SSO & ENCRYPTED D1 CLOUD VAULT CLIENT
  * Strictly distinguishes confirmed anonymous state (`401`/`authenticated:false`),
  * missing vault (`vaultStatus: "missing"`), corrupted ciphertext
  * (`vaultStatus: "corrupt"`), and service/routing failures (`5xx`, `429`, HTML,

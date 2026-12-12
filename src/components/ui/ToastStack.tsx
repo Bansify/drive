@@ -28,7 +28,7 @@ export function ToastStack({
     >
       {offline && (
         <div className="pointer-events-auto bg-[var(--bansify-surface-container-high)] border border-amber-500/40 rounded-2xl px-4 py-2.5 text-xs font-semibold text-[var(--bansify-on-surface)] flex items-center justify-between shadow-xl">
-          <span>Offline mode — showing locally cached Drive folders</span>
+          <span>Offline mode - showing locally cached Drive folders</span>
         </div>
       )}
 

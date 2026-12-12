@@ -47,7 +47,7 @@ function fileMeta(file: DriveFile): string {
   return `${ext} • ${formatBytes(file.size || 0)} • ${relativeAge(file.date)}`;
 }
 
-/** Storage snapshot card — design: card-cyan tinted meter, tabular numbers. */
+/** Storage snapshot card - design: card-cyan tinted meter, tabular numbers. */
 export function StorageSnapshot({ usedBytes, limitBytes }: { usedBytes: number; limitBytes: number }) {
   const pctValue = limitBytes > 0 ? (usedBytes / limitBytes) * 100 : 0;
   const pctLabel = `${Math.max(0, Math.min(100, Math.round(pctValue)))}%`;
@@ -73,7 +73,7 @@ export function StorageSnapshot({ usedBytes, limitBytes }: { usedBytes: number; 
   );
 }
 
-/** Grouped file list row — design: rounded ends, hairline gaps, pastel icon discs. */
+/** Grouped file list row - design: rounded ends, hairline gaps, pastel icon discs. */
 function FileRow({
   file, isFirst, isLast, onPreview, onContextMenu,
 }: {

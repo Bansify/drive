@@ -69,7 +69,7 @@ export function UploadZone({ onDrop, disabled, onImportShareHash }: UploadZonePr
 
   return (
     <div className="space-y-3.5">
-      {/* Drag & Drop Container — M3 outlined style */}
+      {/* Drag & Drop Container - M3 outlined style */}
       <div
         onDragOver={handleDragOver}
         onDragLeave={handleDragLeave}

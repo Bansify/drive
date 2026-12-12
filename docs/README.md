@@ -1,4 +1,4 @@
-# Documentation Index — Bansify Drive (`Bansify/drive`)
+# Documentation Index - Bansify Drive (`Bansify/drive`)
 
 > Everything in this folder is maintained documentation. If you change behavior, change the doc in the same commit.
 > All docs are 100% English (repo Rule #0) and each file stays ≤ 500 lines (enforced by `tests/drive.test.mjs`).
@@ -14,10 +14,10 @@
 | [`../TASK.md`](../TASK.md) | Completed milestones & verification checklist |
 | [`../SECURITY.md`](../SECURITY.md) | Supported versions & vulnerability reporting |
 | [`EMBED_MODE.md`](EMBED_MODE.md) | `?embed=1` contract with Bansify Browser |
-| [`UI_DESIGN_SYSTEM.md`](UI_DESIGN_SYSTEM.md) | Drive UI: Bansify design system adoption — tokens, `bd-*` classes, DriveShell, DesignHome, migration map |
-| [`WORKERS_BUILDS.md`](WORKERS_BUILDS.md) | Workers Builds settings; `worker/package-lock.json` is committed — required for `npm ci` |
-| [`PAGES_DEPLOY.md`](PAGES_DEPLOY.md) | Cloudflare Pages settings for the frontend; root `package-lock.json` + `.nvmrc` are committed — required for `npm ci` and Node 22 |
-| [`ECOSYSTEM_OVERVIEW.md`](ECOSYSTEM_OVERVIEW.md) | **The ecosystem at a glance** — 33 repos, 20+ domains, statuses |
+| [`UI_DESIGN_SYSTEM.md`](UI_DESIGN_SYSTEM.md) | Drive UI: Bansify design system adoption - tokens, `bd-*` classes, DriveShell, DesignHome, migration map |
+| [`WORKERS_BUILDS.md`](WORKERS_BUILDS.md) | Workers Builds settings; `worker/package-lock.json` is committed - required for `npm ci` |
+| [`PAGES_DEPLOY.md`](PAGES_DEPLOY.md) | Cloudflare Pages settings for the frontend; root `package-lock.json` + `.nvmrc` are committed - required for `npm ci` and Node 22 |
+| [`ECOSYSTEM_OVERVIEW.md`](ECOSYSTEM_OVERVIEW.md) | **The ecosystem at a glance** - 33 repos, 20+ domains, statuses |
 | [`ECOSYSTEM_PATTERNS.md`](ECOSYSTEM_PATTERNS.md) | Shared DNA: SSO slots, OAuth/PKCE, cookie rotation, D1 rules, design tokens, Android release flow |
 | [`ECOSYSTEM_ACCOUNTS.md`](ECOSYSTEM_ACCOUNTS.md) | Bansify Accounts deep dive (identity hub) |
 | [`ECOSYSTEM_MAIL.md`](ECOSYSTEM_MAIL.md) | Bansify Mail deep dive (+ Mail for Android) |

@@ -1,4 +1,4 @@
-# AGENTS.md — Engineering Rules for `Bansify/drive`
+# AGENTS.md - Engineering Rules for `Bansify/drive`
 
 This document defines the mandatory architectural, security, and code-quality standards for every contributor and AI coding agent working on `Bansify/drive`.
 
@@ -6,7 +6,7 @@ This document defines the mandatory architectural, security, and code-quality st
 
 ## 1. Non-Negotiable Rules
 
-1. **Rule #0 — 100% Pure English Everywhere**:
+1. **Rule #0 - 100% Pure English Everywhere**:
    - Every UI string, comment, SQL statement, commit message, test assertion, and documentation file must be written in clear, idiomatic English.
    - Zero Devanagari script (`[\u0900-\u097F]`) or Hinglish tokens are permitted anywhere in the repository. This is enforced automatically by `tests/drive.test.mjs`.
 2. **Strict `<= 500` Lines Per File Gate**:

@@ -53,7 +53,7 @@ export function Dashboard(props: DashboardProps) {
   const openSettingsModal = () => setShowSettingsModal(true);
 
   // The design-system avatar opens the shared Bansify account sheet (switch,
-  // sign out, manage account) — the same one menu every Bansify app shows.
+  // sign out, manage account) - the same one menu every Bansify app shows.
   // Falls back to the settings surface when no SSO identity is available.
   const handleAvatarClick = () => {
     const opened = openDriveAccountMenu({

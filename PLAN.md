@@ -1,4 +1,4 @@
-# PLAN.md — Startup, Identity, Vault & Isolation Repair Plan
+# PLAN.md - Startup, Identity, Vault & Isolation Repair Plan
 
 ## 1. Independent Audit & Confirmed Root Causes
 

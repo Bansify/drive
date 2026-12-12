@@ -1,6 +1,6 @@
 /**
  * =============================================================================
- * BANSIFY DRIVE WORKER — SHORT PUBLIC SHARE LINKS, PASSCODES & MANAGEMENT
+ * BANSIFY DRIVE WORKER - SHORT PUBLIC SHARE LINKS, PASSCODES & MANAGEMENT
  * =============================================================================
  */
 

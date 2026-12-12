@@ -86,6 +86,6 @@ npx wrangler deploy --dry-run -c worker/wrangler.toml
 2. **Configure Worker Secret & Deploy (`worker/wrangler.toml`)**:
    - Set the encryption secret in Worker secrets so the master key is stored outside D1:
      `npx wrangler secret put DRIVE_ENCRYPTION_KEY -c worker/wrangler.toml`
-   - Deployments run through Cloudflare Workers Builds on push to `main` (root directory `worker`, build `npm run build`, deploy `npx wrangler deploy`; `worker/package-lock.json` is committed so `npm ci` succeeds — see `docs/WORKERS_BUILDS.md`). Ensure route `drive.bansify.com/api/*` is attached in the `bansify.com` zone. Manual fallback: `npx wrangler deploy -c worker/wrangler.toml`
+   - Deployments run through Cloudflare Workers Builds on push to `main` (root directory `worker`, build `npm run build`, deploy `npx wrangler deploy`; `worker/package-lock.json` is committed so `npm ci` succeeds - see `docs/WORKERS_BUILDS.md`). Ensure route `drive.bansify.com/api/*` is attached in the `bansify.com` zone. Manual fallback: `npx wrangler deploy -c worker/wrangler.toml`
 3. **Deploy Frontend (Cloudflare Pages)**:
    - Build command: `npm run build`, Output directory: `dist`, Custom domain: `drive.bansify.com`.

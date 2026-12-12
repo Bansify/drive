@@ -54,7 +54,7 @@ interface PreAuthScreenProps {
 }
 
 /**
- * Pre-auth chrome: the split-view above the sign-in wizard — identity header
+ * Pre-auth chrome: the split-view above the sign-in wizard - identity header
  * (when SSO is warm), startup/vault status, or the phone+OTP wizard itself.
  */
 export function PreAuthScreen(props: PreAuthScreenProps) {

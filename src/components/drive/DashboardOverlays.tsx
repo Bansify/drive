@@ -89,7 +89,7 @@ export interface DashboardProps {
   onToggleFileSharing?: () => void;
   onOpenReceiveShare?: (hash?: string) => void;
   ssoUser?: GothwadSsoUser | null;
-  /** Bansify SSO session — powers the authenticated account sheet. */
+  /** Bansify SSO session - powers the authenticated account sheet. */
   ssoAccounts?: GothwadAccountItem[];
   ssoActiveId?: string | null;
   authuser?: number;
