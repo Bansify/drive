@@ -2,6 +2,13 @@
 
 ## Completed Milestones
 
+- [x] **Bugfix handoff 2026-12-13 - file list data loss, E2EE rename corruption, 5-slot sync**:
+  - **Bug 2.1 (data loss in the grid):** `moveFile` filtered the visible list with `f.topicId !== file.topicId`, which dropped every untouched file in the open folder. The list updates now live in `src/lib/fileListUpdates.ts` (`applyMoveToVisibleFiles`, `applyCopyToVisibleFiles`): only the moved row leaves, and a moved or copied file appears only when the open folder is its destination. Covered by `tests/fileListUpdates.test.mjs` (5 tests).
+  - **Bug 2.3 (E2EE corruption on rename):** `renameDriveFile` called `buildManifest` with five arguments, so `encrypted` (iv/salt), `sha256`, `chunkSizes`, `subPath`, `tags`, `deletedAt` and `originalTopicId` were dropped and an encrypted file became undecryptable. `src/lib/renameManifest.ts` now rebuilds the manifest with every field, and `tests/renameManifest.test.mjs` (3 tests) proves it, including that a plain file gains no new keys.
+  - **Bug 2.7 (5-slot sync with Accounts):** slot bounds are `0..4` in `src/config/brand.ts` and `src/lib/bansifySso.ts`; SSO requests send `X-Bansify-Authuser` alongside `X-Gothwad-Authuser`; `fetchDriveBootstrap()` keeps `storageLimitBytes` instead of falling back to a hardcoded limit; `sql/00_d1_console_bootstrap.sql` now creates `drive_share_meta`, matching `sql/01_drive_schema.sql`.
+  - **Still open from the handoff:** 2.2 (helper-client peer resolution for >500 MB uploads), 2.4 (`/api/send` 404 and the premature share-download burn), 2.5 (CSP `blob:`, spreadsheet spinner, ZIP preview, E2EE stream decrypt), 2.6 (Settings sign-out must call SSO sign-out).
+  - **Verified:** `tsc -p tsconfig.app.json --noEmit` and `tsc -p worker/tsconfig.json --noEmit` pass; the 8 new tests pass. The full `npm test` suite needs Node 22 (`node:sqlite`) and was not run here; `npm run build` was not run.
+
 - [x] **Phase 6 - Bansify Design System, Full UI Replacement (`src/`, `index.html`)**:
   - Applied `Bansify/design` end to end: verbatim tokens in `src/styles/bansify-tokens.css`, semantic `bd-*` classes in `src/styles/bansify-design.css`, Space Grotesk / Instrument Sans / Source Code Pro + Material Symbols Outlined in `index.html`.
   - New shell `DriveShell` (desktop sidebar ≥ lg + mobile overlay drawer, honest unavailable-nav toasts, upload pill, storage meter, user→Settings), `DesignTopBar` (search pill + Cmd/Ctrl+K, context bar, filter chips), `DesignHome` (storage snapshot, folders bento grid, ≤12 recent rows), `UploadFab`, `PreAuthScreen` extraction - replacing `BansifyShell`, Header chrome, Breadcrumb, Sidebar, DashboardRootSection, TopicList, StatsWidget.
