@@ -67,6 +67,18 @@ export async function handleStreamRequest(
   if (!file) { port.postMessage({ type: "ERROR", error: "File not found" }); return; }
   cancelPrefetch(fileId);
 
+  // A stream serves byte ranges straight from Telegram, but an encrypted file is
+  // stored as individually encrypted chunks: a range does not map onto the
+  // plaintext, so this path would hand the player raw ciphertext. Send the
+  // person to the download path, which decrypts chunk by chunk.
+  if (file.manifest?.encrypted) {
+    port.postMessage({
+      type: "ERROR",
+      error: "This file is encrypted. Download it to decrypt it on this device.",
+    });
+    return;
+  }
+
   if (file.size <= 0) {
     port.postMessage({
       type: "HEADER", status: 200, start: 0, end: -1, totalSize: 0, contentLength: 0,

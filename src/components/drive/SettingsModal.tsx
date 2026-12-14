@@ -292,11 +292,9 @@ export function SettingsModal({
                 <button
                   onClick={() => {
                     onClose();
-                    if (onClearCache) {
-                      onClearCache();
-                    } else {
-                      onLogout();
-                    }
+                    // Sign Out must end the Bansify session, not just wipe the
+                    // local cache - otherwise a reload signs straight back in.
+                    void onLogout();
                   }}
                   className="flex-1 flex items-center justify-center gap-2 py-2.5 px-4 rounded-full bg-[var(--bansify-error-container)] text-[var(--bansify-on-error-container)] hover:brightness-95 text-xs font-semibold transition-all cursor-pointer active:scale-95 min-h-[40px]"
                 >
@@ -305,6 +303,18 @@ export function SettingsModal({
                   </svg>
                   Sign Out
                 </button>
+
+                {onClearCache ? (
+                  <button
+                    onClick={() => {
+                      onClose();
+                      void onClearCache();
+                    }}
+                    className="flex-1 flex items-center justify-center gap-2 py-2.5 px-4 rounded-full border border-light-outline-variant/50 dark:border-dark-outline-variant/40 text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container dark:hover:bg-dark-surface-container text-xs font-semibold transition-all cursor-pointer active:scale-95 min-h-[40px]"
+                  >
+                    Clear Local Cache
+                  </button>
+                ) : null}
               </div>
             </div>
           ) : activeTab === "storage" ? (

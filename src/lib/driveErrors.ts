@@ -100,11 +100,13 @@ export function isDriveGroupMissingError(err: unknown): boolean {
     return true;
   }
 
+  // Deliberately NOT treated as a missing group:
+  //   MTPEERNOTFOUNDERROR, "could not resolve peer", "could not find peer"
+  // Those mean the client has no cached access_hash for the peer, which happens
+  // on a freshly created helper client. Classifying them as "the group is gone"
+  // made a >500 MB upload blacklist the user's real Drive group and create an
+  // empty replacement. Only real server answers count.
   return (
-    upper.includes("MTPEERNOTFOUNDERROR") ||
-    /PEER\s+[^\s]+\s+NOT\s+FOUND/.test(upper) ||
-    upper.includes("COULD NOT FIND PEER") ||
-    upper.includes("COULD NOT RESOLVE PEER") ||
     upper.includes("CHANNEL NOT FOUND") ||
     upper.includes("CHAT NOT FOUND")
   );

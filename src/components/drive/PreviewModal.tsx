@@ -63,6 +63,7 @@ export function PreviewModal({
 
   const [textContent, setTextContent] = useState<string | null>(null);
   const [sheetData, setSheetData] = useState<SheetRow[] | null>(null);
+  const [sheetError, setSheetError] = useState<string | null>(null);
   const [sheetNames, setSheetNames] = useState<string[]>([]);
   const [activeSheetIndex, setActiveSheetIndex] = useState(0);
   const [workbookRef, setWorkbookRef] = useState<XlsxWorkbook | null>(null);
@@ -363,14 +364,14 @@ export function PreviewModal({
 
   usePreviewDocumentLoaders({
     file, url, isText, isSheet, isDocx, isDsd: false, isEpub,
-    setTextContent, setWorkbookRef, setSheetNames, setSheetData,
+    setTextContent, setWorkbookRef, setSheetNames, setSheetData, setSheetError,
     docxContainerRef, setLoadingDocx, setDsdLoading, setDsdError, setDsdDecodedUrl,
     epubContainerRef, renditionRef, setLoadingEpub, setEpubError,
     setEpubProgress, setEpubCurrentChapterRef,
   });
 
   const isTextLoading = isText && Boolean(url) && textContent === null;
-  const isSheetLoading = isSheet && Boolean(url) && sheetData === null && sheetNames.length === 0;
+  const isSheetLoading = isSheet && Boolean(url) && !sheetError && sheetData === null && sheetNames.length === 0;
   const fileDateStr = new Date(file.date * 1000).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
 
   return (
@@ -466,7 +467,7 @@ export function PreviewModal({
               {isArchive && <PreviewArchiveView url={url} fileName={file.name} />}
               {isSheet && (
                 <SheetPreviewView
-                  isSheetLoading={isSheetLoading} sheetNames={sheetNames}
+                  isSheetLoading={isSheetLoading} sheetError={sheetError} sheetNames={sheetNames}
                   activeSheetIndex={activeSheetIndex} sheetData={sheetData}
                   onSheetSwitch={handleSheetSwitch}
                 />
