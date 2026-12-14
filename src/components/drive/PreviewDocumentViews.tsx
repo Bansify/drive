@@ -136,6 +136,7 @@ export const PdfPreviewView: React.FC<PdfPreviewViewProps> = ({ file, url, onDow
 
 interface SheetPreviewViewProps {
   isSheetLoading: boolean;
+  sheetError?: string | null;
   sheetNames: string[];
   activeSheetIndex: number;
   sheetData: SheetRow[] | null;
@@ -144,13 +145,18 @@ interface SheetPreviewViewProps {
 
 export const SheetPreviewView: React.FC<SheetPreviewViewProps> = ({
   isSheetLoading,
+  sheetError,
   sheetNames,
   activeSheetIndex,
   sheetData,
   onSheetSwitch,
 }) => (
   <div className="w-full h-full max-w-5xl mx-auto p-2 sm:p-4 flex flex-col text-left">
-    {isSheetLoading ? (
+    {sheetError ? (
+      <div className="flex-1 flex items-center justify-center px-6 text-center">
+        <span className="text-white/60 text-sm font-medium">{sheetError}</span>
+      </div>
+    ) : isSheetLoading ? (
       <div className="flex-1 flex items-center justify-center gap-3">
         <div className="w-5 h-5 border-2 border-[var(--bansify-inverse-primary)] border-t-transparent rounded-full animate-spin" />
         <span className="text-white/40 text-sm font-medium">Parsing spreadsheet data...</span>
@@ -269,6 +275,7 @@ export function usePreviewDocumentLoaders(params: {
   setWorkbookRef: (v: any) => void;
   setSheetNames: (v: string[]) => void;
   setSheetData: (v: SheetRow[] | null) => void;
+  setSheetError: (v: string | null) => void;
   docxContainerRef: React.RefObject<HTMLDivElement | null>;
   setLoadingDocx: (v: boolean) => void;
   setDsdLoading: (v: boolean) => void;
@@ -283,7 +290,7 @@ export function usePreviewDocumentLoaders(params: {
 }) {
   const {
     file, url, isText, isSheet, isDocx, isDsd, isEpub,
-    setTextContent, setWorkbookRef, setSheetNames, setSheetData,
+    setTextContent, setWorkbookRef, setSheetNames, setSheetData, setSheetError,
     docxContainerRef, setLoadingDocx, setDsdLoading, setDsdError, setDsdDecodedUrl,
     epubContainerRef, renditionRef, setLoadingEpub, setEpubError,
     setEpubProgress, setEpubCurrentChapterRef,
@@ -303,6 +310,7 @@ export function usePreviewDocumentLoaders(params: {
     if (!isSheet || !url) return;
     let cancelled = false;
     const controller = new AbortController();
+    setSheetError(null);
     loadScript(["https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js", "https://unpkg.com/xlsx@0.18.5/dist/xlsx.full.min.js"], "XLSX")
       .then(() => fetch(url, { signal: controller.signal }))
       .then((r) => r.arrayBuffer())
@@ -314,9 +322,13 @@ export function usePreviewDocumentLoaders(params: {
         const ws = wb.Sheets[wb.SheetNames[0]];
         setSheetData(window.XLSX.utils.sheet_to_json(ws, { header: 1, defval: "" }));
       })
-      .catch(() => {});
+      .catch((err) => {
+        // This used to be an empty catch: the spinner spun forever on a failure.
+        if (cancelled || controller.signal.aborted) return;
+        setSheetError(err instanceof Error ? err.message : "Could not read this spreadsheet.");
+      });
     return () => { cancelled = true; controller.abort(); };
-  }, [isSheet, url, file.id, setWorkbookRef, setSheetNames, setSheetData]);
+  }, [isSheet, url, file.id, setWorkbookRef, setSheetNames, setSheetData, setSheetError]);
 
   useEffect(() => {
     if (!isDocx || !url || !docxContainerRef.current) return;

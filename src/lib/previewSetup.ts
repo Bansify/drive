@@ -39,6 +39,8 @@ export function getPreviewKind(file: DriveFile) {
     return "image";
   }
 
+  // The archive viewer needs the bytes as a blob URL, which is the memory path.
+  if (ext === "zip") return "memory";
   if (mimeType === "application/pdf" || ext === "pdf") return "memory";
   if (ext === "epub") return "memory";
   if (["xlsx", "xls", "csv", "docx", "doc"].includes(ext)) return "office";
