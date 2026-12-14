@@ -377,9 +377,17 @@ export async function handleGetShare(
     }
   }
 
-  await env.DB.prepare('UPDATE drive_shares SET downloads = downloads + 1 WHERE id = ?')
-    .bind(cleanId)
-    .run();
+  // Reading the link's metadata is not a download. Counting it burned a
+  // maxDownloads:1 link before the recipient even finished signing in, because
+  // the modal loads metadata once before redirecting to Accounts. The counter
+  // only moves when the caller asks to consume the link.
+  const url = new URL(request.url);
+  const consuming = url.searchParams.get('consume') === '1' || url.searchParams.get('consume') === 'true';
+  if (consuming) {
+    await env.DB.prepare('UPDATE drive_shares SET downloads = downloads + 1 WHERE id = ?')
+      .bind(cleanId)
+      .run();
+  }
 
   let parsedPayload: Record<string, any> | null = null;
   try {

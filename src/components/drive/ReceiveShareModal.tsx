@@ -47,7 +47,6 @@ export function ReceiveShareModal({
   const [requiresPassword, setRequiresPassword] = useState(false);
   const [lockedMeta, setLockedMeta] = useState<{ fileName?: string; sizeBytes?: number; ownerUsername?: string } | null>(null);
   const [loading, setLoading] = useState(false);
-  const [sendingBotMsg, setSendingBotMsg] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [sharedFile, setSharedFile] = useState<DriveFile | null>(null);
@@ -131,44 +130,6 @@ export function ReceiveShareModal({
       }
     } catch {
       setError("Clipboard read permission denied.");
-    }
-  };
-
-  const handleSendViaBot = async () => {
-    const effectiveWorkerUrl = workerUrl?.trim() || DEFAULT_WORKER_URL;
-    if (!hash || !effectiveWorkerUrl || !driveConfig?.chatId) {
-      setError("Sign in to your Drive Vault first to import this shared file into your folder.");
-      return;
-    }
-
-    setSendingBotMsg(true);
-    setError(null);
-    setSuccessMsg(null);
-
-    try {
-      const cleanUrl = effectiveWorkerUrl.replace(/\/$/, "");
-      const res = await fetch(`${cleanUrl}/api/send`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          hash: hash.trim(),
-          targetChatId: driveConfig.chatId,
-          topicId: selectedTopicId,
-        }),
-      });
-      const result = await res.json();
-      if (result.ok) {
-        const folderName = topics.find((t) => t.id === selectedTopicId)?.title || "your folder";
-        setSuccessMsg(`Saved to "${folderName}" via @${BOT_USERNAME}!`);
-        if (onSuccess) onSuccess(selectedTopicId);
-        setTimeout(() => onClose(), 1500);
-      } else {
-        setError(result.error || "Failed to send file via Telegram Bot.");
-      }
-    } catch (err: any) {
-      setError(err?.message || "Failed to send request to file sharing service.");
-    } finally {
-      setSendingBotMsg(false);
     }
   };
 
@@ -336,9 +297,10 @@ export function ReceiveShareModal({
                         </div>
                       )}
                     </div>
-                    <Button variant="primary" onClick={handleSendViaBot} disabled={sendingBotMsg} loading={sendingBotMsg} className="w-full justify-center" size="lg">
-                      Save to Folder via Bot
-                    </Button>
+                    <p className="text-[11px] leading-relaxed text-[var(--bansify-on-surface-variant)] text-center">
+                      This link opens the shared file's details. Saving it into your own
+                      vault needs the file sent to you directly, which this link cannot do.
+                    </p>
                   </>
                 ) : (
                   <a
