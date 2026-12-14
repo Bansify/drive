@@ -214,10 +214,20 @@ export default function App() {
     resetFiles();
   }, [closePreviewState, resetDrive, resetFiles]);
 
+  // Settings' "Sign Out" must end the Bansify session too, or a reload signs the
+  // person straight back in from the .bansify.com cookie. The SSO action is
+  // declared further down, so it is reached through a ref.
+  const signOutSsoRef = useRef<((slotId: string) => Promise<void>) | null>(null);
+
   const handleLogout = useCallback(async () => {
     await logout();
     resetLocalWorkspace();
-  }, [logout, resetLocalWorkspace]);
+    try {
+      await signOutSsoRef.current?.(String(authuser));
+    } catch {
+      // The local session is already gone; a failed SSO call must not block that.
+    }
+  }, [authuser, logout, resetLocalWorkspace]);
 
   const {
     fileSharingEnabled,
@@ -296,6 +306,10 @@ export default function App() {
     async (slotId: string) => {
       await signOutSsoSlotAction(slotId);
     }, [signOutSsoSlotAction]);
+
+  useEffect(() => {
+    signOutSsoRef.current = handleSignOutSsoSlot;
+  }, [handleSignOutSsoSlot]);
 
   if (booting && startupState.phase === "checking_identity") {
     return <LoadingScreen message="Bansify Drive" subtext="Verifying your Bansify identity..." />;
