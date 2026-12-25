@@ -452,7 +452,9 @@ export async function handleStreamRequest(
       const message = await getChunkMessage(chunkIndex);
       if (!message) break;
 
-      let sent = await streamChunkRange(message, offsetInChunk, bytesNeeded, chunkIndex);
+      let sent = file.manifest.encrypted
+        ? 0
+        : await streamChunkRange(message, offsetInChunk, bytesNeeded, chunkIndex);
 
       if (sent <= 0 && !aborted) {
         const fullChunk = await downloadChunkToCache(client, config, fileId, file.manifest, chunkIndex);

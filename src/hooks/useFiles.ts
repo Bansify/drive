@@ -418,13 +418,23 @@ export function useFiles(options?: UseFilesOptions) {
     setUploads((prev) => prev.filter((u) => u.status !== "done"));
   }, []);
 
+  const getAllFiles = useCallback(() => {
+    if (cacheVersion < 0) return [];
+    const all: DriveFile[] = [];
+    fileCache.current.forEach((folderFiles) => {
+      all.push(...folderFiles);
+    });
+    return all;
+  }, [cacheVersion]);
+
   const filterFiles = useCallback(
     (query: string, foldersById?: Map<number, TopicFolder>) => {
-      if (!query.trim()) return files;
+      const pool = activeTopicIdRef.current === null ? getAllFiles() : files;
+      if (!query.trim()) return pool;
       const parsed = parseSearchQuery(query);
-      return files.filter((f) => matchesSearchFilter(f, parsed, foldersById));
+      return pool.filter((f) => matchesSearchFilter(f, parsed, foldersById));
     },
-    [files]
+    [files, getAllFiles]
   );
 
   const getRecentFiles = useCallback((limit = 6) => {
@@ -434,15 +444,6 @@ export function useFiles(options?: UseFilesOptions) {
       all.push(...folderFiles);
     });
     return all.sort((a, b) => b.date - a.date).slice(0, limit);
-  }, [cacheVersion]);
-
-  const getAllFiles = useCallback(() => {
-    if (cacheVersion < 0) return [];
-    const all: DriveFile[] = [];
-    fileCache.current.forEach((folderFiles) => {
-      all.push(...folderFiles);
-    });
-    return all;
   }, [cacheVersion]);
 
   return {

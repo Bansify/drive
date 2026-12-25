@@ -156,6 +156,10 @@ export function ReceiveShareModal({
           topicId: selectedTopicId,
         }),
       });
+      if (res.status === 404) {
+        setError("Bot-relay import (/api/send) is not enabled on this Drive Worker.");
+        return;
+      }
       const result = await res.json();
       if (result.ok) {
         const folderName = topics.find((t) => t.id === selectedTopicId)?.title || "your folder";

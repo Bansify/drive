@@ -48,6 +48,14 @@ function deriveChunkIv(baseIv: Uint8Array, chunkIndex: number): Uint8Array {
   return iv;
 }
 
+export function createChunkEncryptionMeta(): ChunkEncryptionMeta {
+  return {
+    alg: "AES-GCM",
+    iv: bytesToBase64(crypto.getRandomValues(new Uint8Array(12))),
+    salt: bytesToBase64(crypto.getRandomValues(new Uint8Array(16))),
+  };
+}
+
 export async function encryptChunkBlob(
   blob: Blob,
   passphrase: string,

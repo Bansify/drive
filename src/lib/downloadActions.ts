@@ -119,7 +119,16 @@ export async function renameDriveFile(
         file.size,
         file.manifest.chunks,
         file.manifest.thumb,
-        file.manifest.chunkSize
+        file.manifest.chunkSize,
+        {
+          encrypted: file.manifest.encrypted,
+          sha256: file.manifest.sha256,
+          chunkSizes: file.manifest.chunkSizes,
+          subPath: file.manifest.subPath,
+          tags: file.manifest.tags,
+          deletedAt: file.manifest.deletedAt,
+          originalTopicId: file.manifest.originalTopicId,
+        }
       ),
     });
     return true;
@@ -385,7 +394,14 @@ export async function downloadChunkToCache(
       const activeClient = await getHelperClient(chunkIndex % 6);
       const buffer = await downloadMediaWithWorkers(activeClient, message, { workers: 8 });
       if (buffer && buffer.byteLength > 0) {
-        const arr = new Uint8Array(buffer);
+        let arr = new Uint8Array(buffer);
+        if (manifest.encrypted) {
+          const pass = getActiveEncryptionPassphrase();
+          if (!pass) {
+            throw new Error("This file is end-to-end encrypted. Set your encryption passphrase in Settings.");
+          }
+          arr = new Uint8Array(await decryptChunkBytes(arr, pass, chunkIndex, manifest.encrypted));
+        }
         setFullCachedChunk(fileId, chunkIndex, arr);
         return arr;
       }
