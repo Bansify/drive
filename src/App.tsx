@@ -12,6 +12,7 @@ import { useJoinUpdateChannel } from "./hooks/useJoinUpdateChannel";
 import type { DriveFile, TopicFolder, GothwadSsoUser, GothwadAccountItem } from "./types";
 import { DEFAULT_WORKER_URL } from "./lib/bot";
 import { getCurrentAuthuser, getShareIdFromUrl } from "./lib/bansifySso";
+import { useEntitlements } from "./lib/entitlements";
 import { DriveShell } from "./components/design/DriveShell";
 import { UploadFab } from "./components/design/UploadFab";
 import { useShellUpload } from "./hooks/useShellUpload";
@@ -64,6 +65,7 @@ export default function App() {
   const [ssoUser, setSsoUser] = useState<GothwadSsoUser | null>(null);
   const [ssoAccounts, setSsoAccounts] = useState<GothwadAccountItem[]>([]);
   const [ssoActiveId, setSsoActiveId] = useState<string | null>(null);
+  const entitlements = useEntitlements(ssoUser?.id ?? null, authuser);
   const [previewFile, setPreviewFile] = useState<DriveFile | null>(null);
   const [previewMoveCopyFile, setPreviewMoveCopyFile] = useState<DriveFile | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
@@ -359,6 +361,8 @@ export default function App() {
           userEmail={ssoUser?.email}
           userAvatarUrl={ssoUser?.avatarUrl || userProfile?.avatarUrl}
           userInitial={(ssoUser?.name || userProfile?.firstName || userProfile?.username || "U").charAt(0).toUpperCase()}
+          hasPlus={entitlements.hasPlus}
+          hasVerifiedBadge={entitlements.hasVerifiedBadge}
           usedBytes={totalBytesUsed}
           limitBytes={storageLimitBytes}
         >
@@ -431,6 +435,7 @@ export default function App() {
           onOpenReceiveShare={(hash?: string) => { setReceiveShareHash(hash || ""); setReceiveShareOpen(true); }}
           ssoUser={ssoUser}
           ssoAccounts={ssoAccounts} ssoActiveId={ssoActiveId} authuser={authuser}
+          hasPlus={entitlements.hasPlus} hasVerifiedBadge={entitlements.hasVerifiedBadge}
           onSwitchSsoAccount={handleSwitchSsoAccount} onSignOutSsoSlot={handleSignOutSsoSlot}
           onSignOutAllSso={handleSignOutAllSso} onUnlinkVault={handleUnlinkVault}
         />

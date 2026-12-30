@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { TelegramClient } from "@mtcute/web";
 import { Modal } from "../ui/Modal";
+import { PlusAvatarFrame, VerifiedTick } from "../ui/PlusBadge";
 import { APP_VERSION } from "../../config/telegram";
 import { formatBytes } from "../../lib/manifest";
 import { StorageDiagnosticsPanel } from "./StorageDiagnosticsPanel";
@@ -11,6 +12,8 @@ interface SettingsModalProps {
   open: boolean;
   onClose: () => void;
   userProfile: UserProfile | null;
+  hasPlus?: boolean;
+  hasVerifiedBadge?: boolean;
   accounts: SavedAccount[];
   activeAccountId: string | null;
   allFiles: DriveFile[];
@@ -36,6 +39,8 @@ export function SettingsModal({
   open,
   onClose,
   userProfile,
+  hasPlus = false,
+  hasVerifiedBadge = false,
   accounts,
   allFiles,
   client,
@@ -173,20 +178,23 @@ export function SettingsModal({
 
               {/* User Avatar & Name Card */}
               <div className="flex items-center gap-4 p-4 rounded-2xl bg-[var(--bansify-surface-container)] border border-[var(--bansify-outline-variant)]/20">
-                {(userProfile?.photoUrl || userProfile?.avatarUrl) ? (
-                  <img
-                    src={(userProfile.photoUrl || userProfile.avatarUrl)!}
-                    alt={displayName}
-                    className="w-14 h-14 rounded-2xl object-cover ring-2 ring-[var(--bansify-primary)]/20"
-                  />
-                ) : (
-                  <div className="w-14 h-14 rounded-2xl bg-[var(--bansify-primary-container)] text-[var(--bansify-on-primary-container)] font-bold text-xl flex items-center justify-center">
-                    {initials}
-                  </div>
-                )}
+                <PlusAvatarFrame active={hasPlus || hasVerifiedBadge}>
+                  {(userProfile?.photoUrl || userProfile?.avatarUrl) ? (
+                    <img
+                      src={(userProfile.photoUrl || userProfile.avatarUrl)!}
+                      alt={displayName}
+                      className={`${hasPlus || hasVerifiedBadge ? "w-12 h-12 rounded-full" : "w-14 h-14 rounded-2xl ring-2 ring-[var(--bansify-primary)]/20"} object-cover`}
+                    />
+                  ) : (
+                    <div className={`${hasPlus || hasVerifiedBadge ? "w-12 h-12 rounded-full" : "w-14 h-14 rounded-2xl"} bg-[var(--bansify-primary-container)] text-[var(--bansify-on-primary-container)] font-bold text-xl flex items-center justify-center`}>
+                      {initials}
+                    </div>
+                  )}
+                </PlusAvatarFrame>
                 <div>
-                  <h3 className="text-base font-bold text-[var(--bansify-on-surface)] flex items-center gap-2">
-                    {displayName}
+                  <h3 className="text-base font-bold text-[var(--bansify-on-surface)] flex items-center gap-1.5">
+                    <span>{displayName}</span>
+                    {hasVerifiedBadge && <VerifiedTick size={17} />}
                     <span className="w-2.5 h-2.5 rounded-full bg-success shadow-sm" title="Active Now" />
                   </h3>
                   <p className="text-xs text-[var(--bansify-on-surface-variant)] font-semibold mt-0.5">{usernameText}</p>

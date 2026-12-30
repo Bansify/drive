@@ -93,6 +93,8 @@ export interface DashboardProps {
   ssoAccounts?: GothwadAccountItem[];
   ssoActiveId?: string | null;
   authuser?: number;
+  hasPlus?: boolean;
+  hasVerifiedBadge?: boolean;
   onSwitchSsoAccount?: (acct: GothwadAccountItem) => void | Promise<void>;
   onSignOutSsoSlot?: (slotId: string) => void | Promise<void>;
   onSignOutAllSso?: () => void | Promise<void>;

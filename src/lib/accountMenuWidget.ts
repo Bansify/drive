@@ -41,6 +41,8 @@ export interface GothwadAccountMenuState {
   accounts: GothwadAccountItem[];
   activeId: string | null;
   authuser: number;
+  hasPlus?: boolean;
+  hasVerifiedBadge?: boolean;
 }
 
 export interface GothwadAccountMenuController {
@@ -233,18 +235,28 @@ const FALLBACK_CSS = `
 .gw-manage-pill:hover { background: var(--gw-card-hover); }
 .gw-extra-group { display: flex; flex-direction: column; gap: 2px; margin-top: 10px; }
 .gw-extra-group .gw-row { border-radius: 20px; }
+.gw-avatar-ring-wrap { position: relative; display: inline-grid; place-items: center; border-radius: 999px; padding: 3px; flex-shrink: 0; isolation: isolate; }
+.gw-plus-ring { position: absolute; inset: 0; border-radius: 999px; background: conic-gradient(from 0deg, #4b46c8, #7c78ff, #38bdf8, #34d399, #ffb885, #f472b6, #7c78ff, #4b46c8); animation: gwPlusSpin 5s linear infinite; pointer-events: none; z-index: 1; }
+.gw-avatar-ring-inner { position: relative; z-index: 2; display: inline-grid; place-items: center; border-radius: 999px; box-shadow: 0 0 0 2px var(--gw-card); }
+.gw-name-row { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; }
+.gw-verified-tick { width: 15px; height: 15px; flex-shrink: 0; }
+@keyframes gwPlusSpin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .gw-plus-ring { animation: none; } }
 `;
 
-function renderAvatarHtml(acct: Partial<GothwadAccountItem>, sizePx: number): string {
+const VERIFIED_TICK_SVG = `<svg class="gw-verified-tick" viewBox="0 0 24 24" width="15" height="15" role="img" aria-label="Verified"><path fill="#1d9bf0" d="M22.25 12c0-1.43-.88-2.67-2.19-3.34.46-1.39.2-2.9-.81-3.91s-2.52-1.27-3.91-.81c-.66-1.31-1.91-2.19-3.34-2.19s-2.67.88-3.33 2.19c-1.4-.46-2.91-.2-3.92.81s-1.26 2.52-.8 3.91c-1.31.67-2.2 1.91-2.2 3.34s.89 2.67 2.2 3.34c-.46 1.39-.21 2.9.8 3.91s2.52 1.26 3.91.81c.67 1.31 1.91 2.19 3.34 2.19s2.68-.88 3.34-2.19c1.39.45 2.9.2 3.91-.81s1.27-2.52.81-3.91c1.31-.67 2.19-1.91 2.19-3.34Z"/><path fill="#ffffff" d="m10.5 16.5-4-4 1.4-1.4 2.6 2.6 5.6-5.6 1.4 1.4-7 7Z"/></svg>`;
+
+function renderAvatarHtml(acct: Partial<GothwadAccountItem>, sizePx: number, plusRing = false): string {
   const bg = avatarColorFor(acct.username || acct.email || acct.name || "u");
   const label = esc(initialsFromAccount(acct));
   const fontSize = Math.max(13, Math.round(sizePx * 0.42));
-  if (acct.avatarUrl) {
-    return `<span class="gw-avatar" style="width:${sizePx}px;height:${sizePx}px;background:${bg};font-size:${fontSize}px;">
+  const inner = acct.avatarUrl
+    ? `<span class="gw-avatar" style="width:${sizePx}px;height:${sizePx}px;background:${bg};font-size:${fontSize}px;">
       <img src="${esc(acct.avatarUrl)}" alt="" referrerpolicy="no-referrer" />
-    </span>`;
-  }
-  return `<span class="gw-avatar" style="width:${sizePx}px;height:${sizePx}px;background:${bg};font-size:${fontSize}px;">${label}</span>`;
+    </span>`
+    : `<span class="gw-avatar" style="width:${sizePx}px;height:${sizePx}px;background:${bg};font-size:${fontSize}px;">${label}</span>`;
+  if (!plusRing) return inner;
+  return `<span class="gw-avatar-ring-wrap"><span class="gw-plus-ring" aria-hidden="true"></span><span class="gw-avatar-ring-inner">${inner}</span></span>`;
 }
 
 class FallbackAccountMenu implements GothwadAccountMenuController {
@@ -324,9 +336,9 @@ class FallbackAccountMenu implements GothwadAccountMenuController {
         </div>
         <div class="gw-stack">
           <div class="gw-hero">
-            ${renderAvatarHtml(active || {}, 64)}
+            ${renderAvatarHtml(active || {}, 64, Boolean(this.state.hasPlus || this.state.hasVerifiedBadge))}
             <div class="gw-acct-meta">
-              <div class="gw-hero-name">${esc(active?.name || active?.username || "Account")}</div>
+              <div class="gw-hero-name gw-name-row"><span>${esc(active?.name || active?.username || "Account")}</span>${this.state.hasVerifiedBadge ? VERIFIED_TICK_SVG : ""}</div>
               <div class="gw-hero-email">${esc(active?.email || "")}</div>
             </div>
           </div>

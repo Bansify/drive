@@ -16,6 +16,8 @@ interface DashboardModalsProps {
   allFiles: DriveFile[];
   activeFolderId: number | null;
   userProfile: UserProfile | null;
+  hasPlus?: boolean;
+  hasVerifiedBadge?: boolean;
   accounts: SavedAccount[];
   activeAccountId: string | null;
   theme: Theme;
@@ -115,6 +117,8 @@ export function DashboardModals(p: DashboardModalsProps) {
         open={p.showSettingsModal}
         onClose={p.onCloseSettings}
         userProfile={p.userProfile}
+        hasPlus={p.hasPlus}
+        hasVerifiedBadge={p.hasVerifiedBadge}
         accounts={p.accounts}
         activeAccountId={p.activeAccountId}
         allFiles={p.allFiles}
