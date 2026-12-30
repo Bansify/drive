@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { ScallopBadge, ScallopWatermark } from "./ScallopBadge";
+import { PlusAvatarFrame, VerifiedTick } from "../ui/PlusBadge";
 
 export type DriveNavId = "my-drive" | "recent" | "starred";
 
@@ -19,6 +20,8 @@ interface DriveShellProps {
   userEmail?: string | null;
   userAvatarUrl?: string | null;
   userInitial: string;
+  hasPlus?: boolean;
+  hasVerifiedBadge?: boolean;
   /** Opens the settings surface (wired by the app). */
   onOpenSettings: () => void;
   usedBytes: number;
@@ -43,9 +46,10 @@ const NAV: { id: DriveNavId; label: string; icon: string; iconClass: string }[] 
 export function DriveShell(props: DriveShellProps) {
   const {
     activeNav, onNavSelect, onUpload, onCreateFolder, onOpenReceiveShare,
-    open, onClose, userName, userEmail, userAvatarUrl, userInitial, onOpenSettings,
+    open, onClose, userName, userEmail, userAvatarUrl, userInitial, hasPlus = false, hasVerifiedBadge = false, onOpenSettings,
     usedBytes, limitBytes, children,
   } = props;
+  const showRing = hasPlus || hasVerifiedBadge;
   const pct = limitBytes > 0 ? Math.min(100, (usedBytes / limitBytes) * 100) : 0;
   const usedLabel = formatBytesShort(usedBytes);
   const limitLabel = formatBytesShort(limitBytes);
@@ -141,15 +145,20 @@ export function DriveShell(props: DriveShellProps) {
           </div>
         </div>
         <button type="button" onClick={onOpenSettings} aria-label="Open settings" className="flex items-center gap-2 min-w-0 rounded-2xl px-2 py-2 -mx-2 hover:bg-[var(--bansify-surface-container-high)] transition-colors duration-[120ms] text-left bd-focus">
-          <ScallopBadge pastel="primary" size={36}>
-            {userAvatarUrl ? (
-              <img src={userAvatarUrl} alt="" referrerPolicy="no-referrer" className="w-full h-full object-cover rounded-full" />
-            ) : (
-              <span className="bd-font-body text-[12px] font-semibold text-[var(--bansify-on-primary-container)]">{userInitial}</span>
-            )}
-          </ScallopBadge>
+          <PlusAvatarFrame active={showRing}>
+            <ScallopBadge pastel="primary" size={showRing ? 34 : 36}>
+              {userAvatarUrl ? (
+                <img src={userAvatarUrl} alt="" referrerPolicy="no-referrer" className="w-full h-full object-cover rounded-full" />
+              ) : (
+                <span className="bd-font-body text-[12px] font-semibold text-[var(--bansify-on-primary-container)]">{userInitial}</span>
+              )}
+            </ScallopBadge>
+          </PlusAvatarFrame>
           <div className="min-w-0 flex flex-col flex-1">
-            <span className="bd-font-headline text-[15px] leading-5 font-medium text-[var(--bansify-on-surface)] truncate">{userName}</span>
+            <span className="inline-flex items-center gap-1 min-w-0 max-w-full">
+              <span className="bd-font-headline text-[15px] leading-5 font-medium text-[var(--bansify-on-surface)] truncate">{userName}</span>
+              {hasVerifiedBadge && <VerifiedTick size={15} />}
+            </span>
             {userEmail ? (
               <span className="bd-font-body text-[13px] leading-[18px] bd-on-variant truncate">{userEmail}</span>
             ) : null}
