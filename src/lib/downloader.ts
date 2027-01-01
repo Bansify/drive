@@ -45,7 +45,9 @@ export async function listFilesInTopic(
   existingFiles?: DriveFile[] | null
 ): Promise<DriveFile[]> {
   try {
-    const peer = await client.resolvePeer(Number(config.chatId));
+    // getPeerInput carries config.accessHash; a bare numeric id cannot be
+    // resolved on a cold client and used to look like a missing group.
+    const peer = getPeerInput(config);
     const messageById = new Map<number, any>();
     const isGeneralTopic = topicId === 1 || topicId <= 0;
 

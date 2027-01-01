@@ -5,6 +5,7 @@ import { ensureConnected } from "../lib/client";
 import { isDriveGroupMissingError } from "../lib/driveErrors";
 import type { DriveFile, DriveConfig } from "../types";
 import { loadTopicFilesFromDB, saveTopicFilesToDB, deleteTopicFilesFromDB } from "../lib/db";
+import { applyCopyToVisibleFiles, applyMoveToVisibleFiles } from "../lib/fileListUpdates";
 
 export function useFileTransfer(
   fileCache: MutableRefObject<Map<number, DriveFile[]>>,
@@ -153,15 +154,15 @@ export function useFileTransfer(
         await deleteTopicFilesFromDB(targetFolderId, config.chatId);
       }
 
+      // Only the moved file leaves this list. The old filter compared every
+      // untouched row's topicId with the source folder, so it also dropped them.
       setFiles((prev) =>
-        prev
-          .map((f) => (f.id === file.id ? movedFile : f))
-          .filter((f) => f.topicId !== file.topicId || f.id === movedFile.id)
+        applyMoveToVisibleFiles(prev, movedFile, file.id, targetFolderId, activeTopicIdRef.current)
       );
 
       return true;
     },
-    [duplicateFilePayloadAndThumb, fileCache, setFiles]
+    [activeTopicIdRef, duplicateFilePayloadAndThumb, fileCache, setFiles]
   );
 
   const copyFile = useCallback(
@@ -211,11 +212,14 @@ export function useFileTransfer(
         await deleteTopicFilesFromDB(targetFolderId, config.chatId);
       }
 
-      setFiles((prev) => [copiedFile, ...prev]);
+      // A copy appears in the destination only, never in the folder being viewed.
+      setFiles((prev) =>
+        applyCopyToVisibleFiles(prev, copiedFile, targetFolderId, activeTopicIdRef.current)
+      );
 
       return true;
     },
-    [duplicateFilePayloadAndThumb, fileCache, setFiles]
+    [activeTopicIdRef, duplicateFilePayloadAndThumb, fileCache, setFiles]
   );
 
   const moveFilesBatch = useCallback(

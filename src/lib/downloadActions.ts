@@ -1,5 +1,6 @@
 import { TelegramClient } from "@mtcute/web";
 import type { ChunkManifest, DriveFile, DriveConfig } from "../types";
+import { buildRenamedManifest } from "./renameManifest";
 import { buildManifest } from "./manifest";
 import { getHelperClient } from "./client";
 import { getFullCachedChunk, setFullCachedChunk } from "./cache";
@@ -114,22 +115,9 @@ export async function renameDriveFile(
     await client.editMessage({
       chatId: chatIdNumber,
       message: file.id,
-      text: buildManifest(
-        nextName,
-        file.size,
-        file.manifest.chunks,
-        file.manifest.thumb,
-        file.manifest.chunkSize,
-        {
-          encrypted: file.manifest.encrypted,
-          sha256: file.manifest.sha256,
-          chunkSizes: file.manifest.chunkSizes,
-          subPath: file.manifest.subPath,
-          tags: file.manifest.tags,
-          deletedAt: file.manifest.deletedAt,
-          originalTopicId: file.manifest.originalTopicId,
-        }
-      ),
+      // Every manifest field must survive a rename: dropping `encrypted` made
+      // E2EE files undecryptable, and `sha256` / `chunkSizes` were lost too.
+      text: buildRenamedManifest(nextName, file.size, file.manifest),
     });
     return true;
   } catch (err) {

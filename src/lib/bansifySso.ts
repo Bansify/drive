@@ -96,7 +96,9 @@ function normalizeClientAccount(raw: any, idx: number): GothwadAccountItem {
 
 function buildAuthuserHeaders(authuser?: number, expectedUserId?: string | null): Record<string, string> {
   const headers: Record<string, string> = { Accept: "application/json" };
-  if (Number.isInteger(authuser) && authuser! >= 0 && authuser! <= 5) {
+  if (Number.isInteger(authuser) && authuser! >= 0 && authuser! <= 4) {
+    // Accounts accepts either spelling; send both so a rename never breaks it.
+    headers["X-Bansify-Authuser"] = String(authuser);
     headers["X-Gothwad-Authuser"] = String(authuser);
   }
   if (expectedUserId && expectedUserId.trim()) {

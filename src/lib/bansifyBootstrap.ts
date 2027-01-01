@@ -294,6 +294,10 @@ export async function fetchDriveBootstrap(
           folders: foldersList,
           topics: foldersList,
           storageUsedBytes: Number(rawVault.storageUsedBytes) || 0,
+          // Dropping this made the UI fall back to a hardcoded limit.
+          ...(Number(rawVault.storageLimitBytes) > 0
+            ? { storageLimitBytes: Number(rawVault.storageLimitBytes) }
+            : {}),
           fileCount: Number(rawVault.fileCount) || 0,
           updatedAt: rawVault.updatedAt,
         }

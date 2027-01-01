@@ -49,7 +49,7 @@ export function formatBansifyEmail(username: string, domain = APP_DOMAIN): strin
 }
 
 export function buildAccountSlotPath(authuser: number): string {
-  const slot = Number.isInteger(authuser) && authuser >= 0 && authuser <= 5 ? authuser : 0;
+  const slot = Number.isInteger(authuser) && authuser >= 0 && authuser <= 4 ? authuser : 0;
   return `/u/${slot}/`;
 }
 
@@ -74,7 +74,7 @@ export function parseAuthuserFromUrl(
   pathname = typeof window !== "undefined" ? window.location.pathname : "/",
   search = typeof window !== "undefined" ? window.location.search : ""
 ): { authuser: number; hasExplicitSlot: boolean } {
-  const pathMatch = pathname.match(/^\/u\/([0-5])(?:\/|$)/);
+  const pathMatch = pathname.match(/^\/u\/([0-4])(?:\/|$)/);
   if (pathMatch) {
     return { authuser: Number.parseInt(pathMatch[1], 10), hasExplicitSlot: true };
   }
@@ -82,7 +82,7 @@ export function parseAuthuserFromUrl(
   try {
     const params = new URLSearchParams(search);
     const queryVal = params.get("authuser")?.trim();
-    if (queryVal && /^[0-5]$/.test(queryVal)) {
+    if (queryVal && /^[0-4]$/.test(queryVal)) {
       return { authuser: Number.parseInt(queryVal, 10), hasExplicitSlot: true };
     }
   } catch {
@@ -126,6 +126,6 @@ export function buildSignInUrl(
 }
 
 export function buildManageAccountUrl(authuser = 0): string {
-  const slot = Number.isInteger(authuser) && authuser >= 0 && authuser <= 5 ? authuser : 0;
+  const slot = Number.isInteger(authuser) && authuser >= 0 && authuser <= 4 ? authuser : 0;
   return `${ACCOUNTS_WEB_ORIGIN}/u/${slot}/me`;
 }

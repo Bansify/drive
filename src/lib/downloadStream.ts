@@ -67,6 +67,16 @@ export async function handleStreamRequest(
   if (!file) { port.postMessage({ type: "ERROR", error: "File not found" }); return; }
   cancelPrefetch(fileId);
 
+  // Encrypted files are stored as encrypted chunks, so a byte range would hand the
+  // player raw ciphertext. Send the person to the download path that decrypts.
+  if (file.manifest?.encrypted) {
+    port.postMessage({
+      type: "ERROR",
+      error: "This file is encrypted. Download it to decrypt it on this device.",
+    });
+    return;
+  }
+
   if (file.size <= 0) {
     port.postMessage({
       type: "HEADER", status: 200, start: 0, end: -1, totalSize: 0, contentLength: 0,
