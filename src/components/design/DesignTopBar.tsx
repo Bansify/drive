@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ScallopBadge, ScallopWatermark } from "./ScallopBadge";
+import { PlusAvatarFrame } from "../ui/PlusBadge";
 
 export type DriveChipId = "all" | "folders" | "docs" | "media" | "starred";
 
@@ -23,6 +24,7 @@ interface DesignTopBarProps {
   onAvatarClick: () => void;
   userAvatarUrl?: string | null;
   userInitial: string;
+  hasPlus?: boolean;
   activeChip: DriveChipId;
   onChipChange: (chip: DriveChipId) => void;
   /** Hide the chip row (folder view). */
@@ -37,7 +39,7 @@ interface DesignTopBarProps {
 export function DesignTopBar(props: DesignTopBarProps) {
   const {
     searchQuery, onSearchChange, title, subtitle, onBack, onMenuClick,
-    onAvatarClick, userAvatarUrl, userInitial, activeChip, onChipChange, showChips = true,
+    onAvatarClick, userAvatarUrl, userInitial, hasPlus = false, activeChip, onChipChange, showChips = true,
   } = props;
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [searchFocused, setSearchFocused] = useState(false);
@@ -85,14 +87,16 @@ export function DesignTopBar(props: DesignTopBarProps) {
               <span className="material-symbols-outlined icon-md">close</span>
             </button>
           )}
-          <button type="button" onClick={onAvatarClick} aria-label="Account and settings" className="relative inline-flex items-center justify-center w-10 h-10 shrink-0 hover:opacity-90 transition-opacity duration-[120ms] cursor-pointer">
-            <ScallopBadge pastel="primary" size={36}>
-              {userAvatarUrl ? (
-                <img src={userAvatarUrl} alt="" referrerPolicy="no-referrer" className="w-full h-full object-cover rounded-full" />
-              ) : (
-                <span className="bd-font-body text-[12px] font-semibold">{userInitial}</span>
-              )}
-            </ScallopBadge>
+          <button type="button" onClick={onAvatarClick} aria-label="Account and settings" className="relative inline-flex items-center justify-center shrink-0 hover:opacity-90 transition-opacity duration-[120ms] cursor-pointer">
+            <PlusAvatarFrame active={hasPlus}>
+              <ScallopBadge pastel="primary" size={hasPlus ? 32 : 36}>
+                {userAvatarUrl ? (
+                  <img src={userAvatarUrl} alt="" referrerPolicy="no-referrer" className="w-full h-full object-cover rounded-full" />
+                ) : (
+                  <span className="bd-font-body text-[12px] font-semibold">{userInitial}</span>
+                )}
+              </ScallopBadge>
+            </PlusAvatarFrame>
           </button>
         </form>
 

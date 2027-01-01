@@ -60,7 +60,6 @@ export function PreviewModal({
   const [audioDuration, setAudioDuration] = useState(0);
   const [audioVolume, setAudioVolume] = useState(1);
   const [audioSpeed, setAudioSpeed] = useState(1);
-
   const [textContent, setTextContent] = useState<string | null>(null);
   const [sheetData, setSheetData] = useState<SheetRow[] | null>(null);
   const [sheetError, setSheetError] = useState<string | null>(null);

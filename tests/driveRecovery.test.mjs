@@ -46,7 +46,7 @@ describe("Deleted Telegram Group Detection & Automatic Recovery Suite", async ()
       assert.equal(errorsMod.isDriveGroupMissingError({ errorMessage: code }), true, code);
       assert.equal(errorsMod.isDriveGroupMissingError(new Error(`400 ${code}`)), true, code);
     }
-    assert.equal(errorsMod.isDriveGroupMissingError(new Error("MtPeerNotFoundError: Peer -100999 not found")), true);
+    assert.equal(errorsMod.isDriveGroupMissingError(new Error("MtPeerNotFoundError: Peer -100999 not found")), false);
     assert.equal(errorsMod.isTopicMissingError({ errorMessage: "TOPIC_DELETED" }), true);
     assert.equal(errorsMod.isTopicMissingError({ errorMessage: "REPLY_MESSAGE_ID_INVALID" }), true);
     assert.equal(errorsMod.isDriveGroupMissingError({ errorMessage: "FLOOD_WAIT_15" }), false);

@@ -382,7 +382,14 @@ export async function downloadChunkToCache(
       const activeClient = await getHelperClient(chunkIndex % 6);
       const buffer = await downloadMediaWithWorkers(activeClient, message, { workers: 8 });
       if (buffer && buffer.byteLength > 0) {
-        const arr = new Uint8Array(buffer);
+        let arr = new Uint8Array(buffer);
+        if (manifest.encrypted) {
+          const pass = getActiveEncryptionPassphrase();
+          if (!pass) {
+            throw new Error("This file is end-to-end encrypted. Set your encryption passphrase in Settings.");
+          }
+          arr = new Uint8Array(await decryptChunkBytes(arr, pass, chunkIndex, manifest.encrypted));
+        }
         setFullCachedChunk(fileId, chunkIndex, arr);
         return arr;
       }

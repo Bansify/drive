@@ -230,7 +230,7 @@ describe("Bansify Drive 100-Improvements Verification Suite", async () => {
       // Right passcode #1 & #2 succeed, #3 hits 410 share_limit_reached
       for (const expectedStatus of [200, 200, 410]) {
         const res = await worker.fetch(
-          new Request(`https://drive.bansify.com/api/drive/shares/${created.id}/unlock`, {
+          new Request(`https://drive.bansify.com/api/drive/shares/${created.id}/unlock?consume=1`, {
             method: "POST",
             headers: { Origin: "https://drive.bansify.com", "Content-Type": "application/json" },
             body: JSON.stringify({ passcode: "pin-99" }),

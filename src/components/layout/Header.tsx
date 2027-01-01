@@ -10,6 +10,7 @@ import {
   avatarColorFor,
   initialsFrom,
 } from "../../lib/accountMenuWidget";
+import { PlusAvatarFrame } from "../ui/PlusBadge";
 import { APP_DOMAIN, ACCOUNTS_WEB_ORIGIN, ACCOUNTS_API_ORIGIN, ECOSYSTEM_NAME } from "../../config/brand";
 import { slotUrl } from "../../lib/bansifySso";
 
@@ -38,6 +39,8 @@ interface HeaderProps {
   ssoAccounts?: GothwadAccountItem[];
   ssoActiveId?: string | null;
   authuser?: number;
+  hasPlus?: boolean;
+  hasVerifiedBadge?: boolean;
   onSwitchSsoAccount?: (acct: GothwadAccountItem) => void | Promise<void>;
   onSignOutSsoSlot?: (slotId: string) => void | Promise<void>;
   onSignOutAllSso?: () => void | Promise<void>;
@@ -69,6 +72,8 @@ export function Header({
   ssoAccounts = [],
   ssoActiveId = null,
   authuser = 0,
+  hasPlus = false,
+  hasVerifiedBadge = false,
   onSwitchSsoAccount,
   onSignOutSsoSlot,
   onSignOutAllSso,
@@ -156,6 +161,7 @@ export function Header({
         accounts: effectiveAccounts,
         activeId: ssoActiveId || activeAccountId,
         authuser,
+        ...(hasPlus || hasVerifiedBadge ? { hasPlus: hasPlus || hasVerifiedBadge, hasVerifiedBadge } : {}),
       },
       {
         appDomain: APP_DOMAIN,
@@ -392,20 +398,22 @@ export function Header({
               className="flex items-center gap-1.5 p-0.5 sm:p-1 rounded-full hover:bg-[var(--bansify-surface-container-high)] transition-all cursor-pointer"
               title={`${displayName}${emailOrUsername ? ` (${emailOrUsername})` : ""}`}
             >
-              {avatarUrl ? (
-                <img
-                  src={avatarUrl}
-                  alt={displayName}
-                  className="w-7 h-7 sm:w-8 sm:h-8 rounded-full object-cover ring-2 ring-[var(--bansify-primary)]/20"
-                />
-              ) : (
-                <div
-                  className="w-7 h-7 sm:w-8 sm:h-8 rounded-full text-white font-bold text-xs flex items-center justify-center shadow-xs"
-                  style={{ background: avatarBg }}
-                >
-                  {initials}
-                </div>
-              )}
+              <PlusAvatarFrame active={hasPlus || hasVerifiedBadge}>
+                {avatarUrl ? (
+                  <img
+                    src={avatarUrl}
+                    alt={displayName}
+                    className={`w-7 h-7 sm:w-8 sm:h-8 rounded-full object-cover ${hasPlus || hasVerifiedBadge ? "" : "ring-2 ring-[var(--bansify-primary)]/20"}`}
+                  />
+                ) : (
+                  <div
+                    className="w-7 h-7 sm:w-8 sm:h-8 rounded-full text-white font-bold text-xs flex items-center justify-center shadow-xs"
+                    style={{ background: avatarBg }}
+                  >
+                    {initials}
+                  </div>
+                )}
+              </PlusAvatarFrame>
             </button>
 
             {showDropdown && (

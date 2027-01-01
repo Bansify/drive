@@ -23,6 +23,8 @@ export interface DriveAccountMenuArgs {
   ssoAccounts: GothwadAccountItem[];
   ssoActiveId?: string | null;
   authuser: number;
+  hasPlus?: boolean;
+  hasVerifiedBadge?: boolean;
   theme: Theme;
   onSwitchSsoAccount?: (acct: GothwadAccountItem) => void | Promise<void>;
   onSignOutSsoSlot?: (slotId: string) => void | Promise<void>;
@@ -39,7 +41,7 @@ export interface DriveAccountMenuArgs {
  * after a re-render would misplace it.
  */
 export function openDriveAccountMenu(args: DriveAccountMenuArgs): boolean {
-  const { ssoUser, ssoAccounts, ssoActiveId, authuser, theme } = args;
+  const { ssoUser, ssoAccounts, ssoActiveId, authuser, hasPlus, hasVerifiedBadge, theme } = args;
   if (!ssoUser && ssoAccounts.length === 0) return false;
 
   const activeId = ssoActiveId || ssoUser?.id || ssoAccounts[0]?.id || null;
@@ -59,6 +61,8 @@ export function openDriveAccountMenu(args: DriveAccountMenuArgs): boolean {
       accounts: ssoAccounts,
       activeId,
       authuser,
+      ...(typeof hasPlus === "boolean" ? { hasPlus } : {}),
+      ...(typeof hasVerifiedBadge === "boolean" ? { hasVerifiedBadge } : {}),
     },
     {
       theme,

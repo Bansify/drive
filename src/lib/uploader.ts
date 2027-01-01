@@ -5,7 +5,7 @@ import { getHelperClient, ensureConnected } from "./client";
 import { generateAnyThumbnail } from "./thumbnailGenerators";
 import { checkDriveGroupHealth } from "./radar";
 import { runWithConcurrency, sha256Hex, sleep } from "./async";
-import { encryptChunkBlob } from "./cryptoChunks";
+import { createChunkEncryptionMeta, encryptChunkBlob } from "./cryptoChunks";
 import {
   clearUploadResumeState,
   loadUploadResumeState,
@@ -191,7 +191,9 @@ export async function uploadFile(
     const resumeState = typeof indexedDB !== "undefined" ? await loadUploadResumeState(fingerprint) : null;
     const resumedMsgIds: number[] = resumeState?.chunkMsgIds?.length === totalChunks ? [...resumeState.chunkMsgIds] : new Array(totalChunks).fill(0);
     const chunkSizes: number[] = resumeState?.chunkSizes?.length === totalChunks ? [...resumeState.chunkSizes] : new Array(totalChunks).fill(0);
-    let encryptionMeta: ChunkEncryptionMeta | undefined;
+    let encryptionMeta: ChunkEncryptionMeta | undefined = options?.encryptionPassphrase
+      ? createChunkEncryptionMeta()
+      : undefined;
     const fileSha256 = file.size > 0 && file.size <= 32 * 1024 * 1024 && typeof crypto?.subtle !== "undefined"
       ? await sha256Hex(await file.arrayBuffer()).catch(() => undefined)
       : undefined;

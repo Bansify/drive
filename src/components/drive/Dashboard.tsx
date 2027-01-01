@@ -31,7 +31,7 @@ export function Dashboard(props: DashboardProps) {
     onJoinUpdateChannel, joiningChannel = false, onClearCache, triggerConfirm,
     triggerToast, favouriteChunks = new Set(), onToggleLike, onShare, onShareFilesBatch,
     fileSharingEnabled, onToggleFileSharing, onOpenReceiveShare, onUploadClick, ssoUser,
-    ssoAccounts = [], ssoActiveId = null, authuser = 0,
+    ssoAccounts = [], ssoActiveId = null, authuser = 0, hasPlus = false, hasVerifiedBadge = false,
     onSwitchSsoAccount, onSignOutSsoSlot, onSignOutAllSso, onUnlinkVault,
     embedded = false, settingsSignal = 0, createFolderSignal = 0, onOpenNav,
     shellSection = "my-drive", storageUsedBytes = 0, storageLimitBytes = 15 * 1024 * 1024 * 1024,
@@ -61,6 +61,8 @@ export function Dashboard(props: DashboardProps) {
       ssoAccounts,
       ssoActiveId,
       authuser,
+      hasPlus,
+      hasVerifiedBadge,
       theme,
       onSwitchSsoAccount,
       onSignOutSsoSlot,
@@ -291,6 +293,7 @@ export function Dashboard(props: DashboardProps) {
         onAvatarClick={handleAvatarClick}
         userAvatarUrl={ssoUser?.avatarUrl || userProfile?.avatarUrl}
         userInitial={(ssoUser?.name || userProfile?.firstName || "U").charAt(0).toUpperCase()}
+        hasPlus={hasPlus || hasVerifiedBadge}
         activeChip={(["all", "folders", "docs", "media", "starred"].includes(selectedCategory) ? selectedCategory : "all") as DriveChipId}
         onChipChange={(chip) => setSelectedCategory(chip)}
         showChips={activeFolderId === null && shellSection === "my-drive"}
@@ -420,6 +423,8 @@ export function Dashboard(props: DashboardProps) {
         allFiles={allFiles}
         activeFolderId={activeFolderId}
         userProfile={userProfile}
+        hasPlus={hasPlus}
+        hasVerifiedBadge={hasVerifiedBadge}
         accounts={accounts}
         activeAccountId={activeAccountId}
         theme={theme}

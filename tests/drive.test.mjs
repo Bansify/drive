@@ -357,10 +357,17 @@ describe("Gothwad Drive v4.0 Verification Suite", async () => {
       const get1Json = await get1.json();
       assert.equal(get1Json.ok, true);
       assert.equal(get1Json.share.fileName, "architecture-spec.pdf");
+      // A metadata read is not a download; only ?consume=1 moves the counter.
       assert.equal(get1Json.share.downloads, 1);
 
+      const consume1 = await worker.fetch(
+        new Request(`https://drive.bansify.com/api/drive/shares/${shareId}?consume=1`),
+        env
+      );
+      assert.equal(consume1.status, 200);
+
       const get2 = await worker.fetch(
-        new Request(`https://drive.bansify.com/api/drive/shares/${shareId}`),
+        new Request(`https://drive.bansify.com/api/drive/shares/${shareId}?consume=1`),
         env
       );
       const get2Json = await get2.json();
